@@ -67,7 +67,7 @@ kbd{display:inline-block;min-width:16px;padding:0 5px;border:1px solid #fff5;bor
 </div>
 <div id="err"></div>
 <script>
-window.addEventListener('error',function(e){var d=document.getElementById('err');d.style.display='block';d.textContent='No se pudo iniciar el océano: '+(e.message||e);});
+window.addEventListener('error',function(e){if(window.__oceanoOK)return;var m=e.message||'';if(/^Script error\.?$/i.test(m))return;var d=document.getElementById('err');d.style.display='block';d.textContent='No se pudo iniciar el océano: '+(m||e);});
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -570,6 +570,7 @@ const depthEl = document.getElementById('depth');
 const fogA = new THREE.Color(.06, .33, .41), fogB = new THREE.Color(.01, .06, .12), fwd = new THREE.Vector3(), right = new THREE.Vector3(), acc = new THREE.Vector3();
 const clock = new THREE.Clock(); let time = 0, frames = 0, fpsT = 0, lastDepth = -1;
 const adaptive = !P.has('fixed');
+window.__oceanoOK=true;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05); time += dt;
   U.uTime.value = time;
