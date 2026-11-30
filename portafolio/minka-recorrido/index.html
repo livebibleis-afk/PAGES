@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#1b2433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Recorrido 3D · Plaza Minka — Zona Seating Exterior</title>
+<meta name="description" content="Recorrido 3D caminable de la Zona Seating Exterior de Parque Arauco Minka (Lima): bancas con cinta LED 2300 K, 23 estacas de 36°, modo día y noche. Un solo archivo HTML.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2433;color:#f4f1ea;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+#hud{position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 6px #000c;z-index:4;max-width:60%}
+#title{font-weight:700;font-size:16px}
+#title span{font-weight:400;opacity:.8}
+#zone{font-size:12.5px;opacity:.85;margin-top:3px}
+#btns{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;z-index:12}
+#btns button{min-width:42px;height:42px;border-radius:21px;border:1px solid #fff3;background:#0008;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:15px;padding:0 10px;white-space:nowrap}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0002 0%,#000a 100%);z-index:10;padding:20px;box-sizing:border-box}
+#overlay.hidden{display:none}
+.card{max-width:440px;background:#141b27d8;border:1px solid #ffd39a33;border-radius:18px;padding:22px 22px 18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 40px #0009;text-align:center}
+.card h1{margin:0 0 6px;font-size:25px;line-height:1.15}
+.card h1 small{display:block;font-weight:400;opacity:.75;font-size:15px;margin-top:4px}
+.sub{margin:0 0 12px;opacity:.85;font-size:14px;line-height:1.45}
+.card ul{list-style:none;padding:0;margin:0 0 14px;font-size:13.5px;line-height:1.8;text-align:left;display:inline-block}
+kbd{display:inline-block;min-width:16px;padding:0 5px;border:1px solid #fff5;border-bottom-width:2px;border-radius:5px;font:600 12px/18px system-ui,sans-serif;text-align:center;background:#fff1}
+.is-touch .desk,.is-desk .touch{display:none!important}
+.go{border:0;border-radius:999px;padding:12px 22px;font-size:16px;font-weight:700;margin:4px;color:#1a1206}
+#goGuia{background:linear-gradient(135deg,#ffc46b,#ff8a3d);box-shadow:0 4px 22px #ff9a3d55}
+#goLibre{background:#e9eef5}
+.note{font-size:11.5px;opacity:.6;margin:12px 0 0;line-height:1.4}
+#cap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 24px));box-sizing:border-box;background:#0b111cc4;border:1px solid #ffd39a30;border-radius:14px;padding:10px 12px 10px 14px;z-index:6;display:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.guia #cap{display:flex;gap:10px;align-items:center}
+#capTxt{flex:1;min-width:0}
+#capT{font-weight:700;font-size:15px;color:#ffd39a}
+#capT i{font-style:normal;font-weight:400;opacity:.6;font-size:12px;margin-left:6px}
+#capD{font-size:13px;line-height:1.4;opacity:.92;margin-top:2px}
+#capB{display:flex;gap:6px}
+#capB button{width:38px;height:38px;border-radius:50%;border:1px solid #fff3;background:#ffffff14;padding:0;font-size:14px}
+#bar{position:absolute;left:14px;right:14px;bottom:4px;height:2px;background:#fff2;border-radius:2px;overflow:hidden}
+#bar b{display:block;height:100%;width:0;background:#ffb35c}
+#touchui{display:none}
+.is-touch.libre #touchui{display:block}
+#joy{position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(40px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff40;z-index:6}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#ffffff55;box-shadow:0 0 14px #ffd39a77}
+#joy small,#lookh{position:absolute;left:0;right:0;top:-20px;text-align:center;font-size:11px;opacity:.65}
+#lookh{position:fixed;left:auto;right:calc(20px + env(safe-area-inset-right));top:auto;bottom:calc(60px + env(safe-area-inset-bottom));z-index:5;pointer-events:none}
+#foot{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));text-align:center;font-size:11.5px;letter-spacing:.4px;opacity:.75;z-index:5;pointer-events:none;text-shadow:0 1px 4px #000}
+#err{position:fixed;inset:auto 12px 12px 12px;background:#400c;color:#fff;padding:10px;border-radius:10px;font-size:13px;display:none;z-index:20}
+@media (max-width:520px){#btns button{font-size:14px;padding:0 8px}#hud{max-width:42%}#title{font-size:14px}#title span{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="title">Plaza Minka <span>· Seating Exterior</span></div><div id="zone">Parque Arauco Minka · Lima</div></div>
+<div id="btns"><button id="bDN" title="Día / noche">🌙 Noche</button><button id="bMode" title="Cambiar modo">🚶 Libre</button><button id="bHelp" aria-label="Ayuda" title="Ayuda">?</button></div>
+<div id="overlay"><div class="card">
+  <h1>Recorrido 3D · Plaza Minka<small>Zona Seating Exterior – Parque Arauco Minka, Lima</small></h1>
+  <p class="sub">Camina por la plaza: bancas de madera con cinta LED 2300&nbsp;K, 23 estacas de luz con haz de 36° y vegetación. Cambia entre día y noche cuando quieras.</p>
+  <ul class="desk"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o flechas: caminar</li><li>Arrastra con el ratón: mirar · <kbd>Shift</kbd> correr · <kbd>N</kbd> día/noche</li></ul>
+  <ul class="touch"><li>🕹️ Joystick izquierdo: caminar</li><li>👆 Arrastra en la pantalla: mirar</li></ul><br>
+  <button class="go" id="goGuia">▶ Recorrido guiado</button><button class="go" id="goLibre">🚶 Caminar libre</button>
+  <p class="note">Modelo aproximado a partir de las láminas IL-01 / IL-02. Algunas medidas son estimadas.</p>
+</div></div>
+<div id="cap"><div id="capTxt"><div id="capT"></div><div id="capD"></div></div><div id="capB"><button id="cPrev" aria-label="Anterior">⏮</button><button id="cPause" aria-label="Pausa">⏸</button><button id="cNext" aria-label="Siguiente">⏭</button></div><div id="bar"><b></b></div></div>
+<div id="touchui"><div id="joy"><small>caminar</small><div id="knob"></div></div><div id="lookh">arrastra para mirar</div></div>
+<div id="foot">Mesones Services · Ingler Haro</div>
+<div id="err"></div>
+<script>
+window.addEventListener('error',function(e){if(window.__minkaOK)return;var m=e.message||'';if(/^Script error\.?$/i.test(m))return;var d=document.getElementById('err');d.style.display='block';d.textContent='No se pudo iniciar el recorrido: '+(m||e);});
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* ---------- configuración ---------- */
+const P = new URLSearchParams(location.search);
+const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+document.body.classList.add(isTouch ? 'is-touch' : 'is-desk');
+const DPR = window.devicePixelRatio || 1;
+let PR = Math.min(DPR, isTouch ? 1.5 : 1.75);
+const D2R = Math.PI / 180;
+// θ de planta: 0° = este (derecha del plano), 90° = arriba del plano (-Z)
+const polar = (r, th, y = 0) => new THREE.Vector3(r * Math.cos(th * D2R), y, -r * Math.sin(th * D2R));
+const K2300 = new THREE.Color(1.0, 0.56, 0.20), K3000 = new THREE.Color(1.0, 0.70, 0.42);
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch && DPR < 2, powerPreference: 'high-performance' });
+renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(isTouch && innerWidth < innerHeight ? 72 : 62, innerWidth / innerHeight, 0.08, 320);
+camera.rotation.order = 'YXZ';
+
+/* ---------- texturas procedurales ---------- */
+function canvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+function noise(g, w, h, a, n) { for (let i = 0; i < n; i++) { const v = Math.random() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }
+const paverTex = canvasTex(512, 512, (g, w, h) => { // adoquín 0.60 x 0.30 m, lienzo = 2.4 m
+  g.fillStyle = '#77726b'; g.fillRect(0, 0, w, h); const tw = w / 4, th = h / 8;
+  for (let j = 0; j < 8; j++) for (let i = -1; i < 5; i++) { const x = i * tw + (j % 2) * tw / 2, y = j * th, s = 128 + Math.random() * 24; g.fillStyle = `rgb(${s + 12},${s + 7},${s})`; g.fillRect(x + 2, y + 2, tw - 4, th - 4); }
+  noise(g, w, h, 0.07, 9000);
+});
+paverTex.repeat.set(26.1 / 2.4, 26.1 / 2.4);
+const woodTex = canvasTex(256, 64, (g, w, h) => {
+  for (let i = 0; i < 4; i++) { const s = 0.85 + Math.random() * 0.3;
+    g.fillStyle = `rgb(${120 * s | 0},${78 * s | 0},${48 * s | 0})`; g.fillRect(i * w / 4, 0, w / 4 - 5, h);
+    for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(60,35,20,${Math.random() * 0.25})`; g.fillRect(i * w / 4 + Math.random() * (w / 4 - 6), 0, 1, h); }
+    g.fillStyle = '#2b1d14'; g.fillRect(i * w / 4 + w / 4 - 5, 0, 5, h); }
+});
+const concreteTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#b9b5ad'; g.fillRect(0, 0, w, h); noise(g, w, h, 0.10, 6000); });
+const grassTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3d6b2a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8000; i++) { const s = Math.random(); g.fillStyle = `rgb(${40 + s * 50 | 0},${80 + s * 70 | 0},${25 + s * 30 | 0})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 3); } });
+grassTex.repeat.set(6, 6);
+const lawnTex = grassTex.clone(); lawnTex.needsUpdate = true; lawnTex.repeat.set(90, 90);
+const gradTex = canvasTex(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, '#888'); gr.addColorStop(0.65, '#222'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+gradTex.wrapT = THREE.ClampToEdgeWrapping;
+const beamTex = canvasTex(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#fff'); gr.addColorStop(0.35, '#555'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+beamTex.wrapT = THREE.ClampToEdgeWrapping;
+const dotTex = canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, '#ffffff80'); gr.addColorStop(1, '#0000'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, false);
+
+/* ---------- materiales (Lambert: livianos para celular) ---------- */
+const DS = THREE.DoubleSide;
+const M = {
+  concrete: new THREE.MeshLambertMaterial({ map: concreteTex, color: 0xd8d4cc, side: DS }),
+  recess: new THREE.MeshLambertMaterial({ color: 0x8a857d, side: DS, emissive: K2300.clone(), emissiveIntensity: 0 }),
+  metal: new THREE.MeshPhongMaterial({ color: 0x4a4e53, shininess: 60, specular: 0x666666, side: DS }),
+  grass: new THREE.MeshLambertMaterial({ map: grassTex, side: DS }),
+  black: new THREE.MeshPhongMaterial({ color: 0x151515, shininess: 40 }),
+  led: new THREE.MeshBasicMaterial({ color: K2300.clone() }),
+  lens: new THREE.MeshBasicMaterial({ color: K3000.clone() }),
+  floor: new THREE.MeshLambertMaterial({ map: paverTex }),
+  socket: new THREE.MeshLambertMaterial({ color: 0x1b1b1b }),
+  pit: new THREE.MeshPhongMaterial({ color: 0x55585b, shininess: 30 }),
+  soil: new THREE.MeshLambertMaterial({ color: 0x3a2c22 }),
+  bark: new THREE.MeshLambertMaterial({ color: 0x4a3626 }),
+  barkN: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.13, 0.075, 0.04) }),
+};
+const woodMats = [];
+function woodMat(len) { const t = woodTex.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(len / 0.6)), 1); const m = new THREE.MeshLambertMaterial({ map: t, side: DS, emissive: K2300.clone(), emissiveIntensity: 0 }); woodMats.push(m); return m; }
+
+/* ---------- geometría base (de la lámina IL-01/IL-02) ---------- */
+const world = new THREE.Group(); scene.add(world);
+function ring(r1, h1, r2, h2, thA, thB, mat, seg, shadow = true) {
+  seg = seg || Math.max(12, Math.round((thB - thA) * Math.max(r1, r2) / 7));
+  const g = new THREE.LatheGeometry([new THREE.Vector2(r1, h1), new THREE.Vector2(r2, h2)], seg, (thA + 90) * D2R, (thB - thA) * D2R);
+  const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = shadow; world.add(m); return m;
+}
+function cap(profile, rOf, th, mat) {
+  const g = new THREE.ShapeGeometry(new THREE.Shape(profile.map(([u, h]) => new THREE.Vector2(u, h)))); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const v = polar(rOf(p.getX(i)), th, p.getY(i)); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; world.add(m);
+}
+const SEAT_H = 0.45, D = 0.80, LIP = 0.15, TOE = 0.20, BACK_TOP = 0.88, WALL_H = 1.0, WALL_T = 0.18, SOIL_H = 0.50;
+const glowMeshes = [], beams = [], lensGlows = [];
+const glowMat = new THREE.MeshBasicMaterial({ map: gradTex, color: K2300, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55, side: DS });
+// Banca: rW = radio del muro de respaldo, dir = +1 asiento hacia afuera / -1 hacia el centro
+function bench(rW, dir, thA, thB) {
+  const r = u => rW + dir * u, len = (thB - thA) * D2R * r(D), wm = woodMat(len);
+  ring(r(D - TOE), 0, r(D - TOE), LIP, thA, thB, M.recess);
+  ring(r(D - TOE), LIP, r(D), LIP, thA, thB, M.recess);
+  ring(r(D), LIP, r(D), SEAT_H, thA, thB, wm);
+  ring(r(D), SEAT_H, r(D - 0.48), SEAT_H, thA, thB, wm);
+  ring(r(D - 0.48), SEAT_H, r(0), BACK_TOP, thA, thB, wm);
+  const prof = [[0, 0], [D - TOE, 0], [D - TOE, LIP], [D, LIP], [D, SEAT_H], [D - 0.48, SEAT_H], [0, BACK_TOP]];
+  cap(prof, r, thA, M.concrete); cap(prof, r, thB, M.concrete);
+  // T1: cinta LED neón flex 12x12 mm, 2300 K, bajo el borde del asiento (D-01/D-02)
+  ring(r(D - 0.045), LIP - 0.004, r(D - 0.033), LIP - 0.004, thA + 0.15, thB - 0.15, M.led, 0, false);
+  ring(r(D - 0.045), LIP - 0.004, r(D - 0.045), LIP - 0.016, thA + 0.15, thB - 0.15, M.led, 0, false);
+  // luz rasante de la cinta sobre el piso (aditiva, sin luces dinámicas)
+  const g = ring(r(D - TOE), 0.006, r(D + 0.75), 0.006, thA + 0.3, thB - 0.3, glowMat, 0, false); g.renderOrder = 2; glowMeshes.push(g);
+  const g2 = ring(r(D - TOE + 0.01 * dir), 0.0, r(D - TOE + 0.01 * dir), LIP, thA + 0.3, thB - 0.3, glowMat, 0, false); g2.renderOrder = 2; glowMeshes.push(g2);
+}
+function wall(rW, dir, thA, thB) { // muro de jardinera con remate metálico
+  const r = u => rW + dir * u;
+  ring(r(0), BACK_TOP - 0.01, r(0), WALL_H, thA, thB, M.concrete);
+  ring(r(0), WALL_H, r(-WALL_T), WALL_H, thA, thB, M.concrete);
+  ring(r(-WALL_T), WALL_H, r(-WALL_T), SOIL_H - 0.05, thA, thB, M.concrete, 0, false);
+  ring(r(-WALL_T - 0.02), WALL_H + 0.02, r(0.12), WALL_H + 0.08, thA, thB, M.metal);
+  ring(r(0.12), WALL_H + 0.08, r(0.12), WALL_H + 0.02, thA, thB, M.metal, 0, false);
+}
+
+/* ---------- piso y entorno ---------- */
+const ground = new THREE.Mesh(new THREE.CircleGeometry(13.05, 96), M.floor); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const inlay = new THREE.Mesh(new THREE.RingGeometry(3.62, 3.74, 96), new THREE.MeshLambertMaterial({ color: 0x5d5853 })); inlay.rotation.x = -Math.PI / 2; inlay.position.y = 0.003; inlay.receiveShadow = true; scene.add(inlay);
+const curb = new THREE.Mesh(new THREE.RingGeometry(13.05, 13.3, 96), new THREE.MeshLambertMaterial({ color: 0xa9a49b })); curb.rotation.x = -Math.PI / 2; curb.position.y = 0.004; scene.add(curb);
+const lawn = new THREE.Mesh(new THREE.RingGeometry(13.3, 160, 96, 1), new THREE.MeshLambertMaterial({ map: lawnTex, color: 0xbfcfb0 })); lawn.rotation.x = -Math.PI / 2; lawn.position.y = 0.002; lawn.receiveShadow = true; scene.add(lawn);
+// fachada del centro comercial hacia el Faro (contexto, estimado)
+const facade = new THREE.Mesh(new THREE.BoxGeometry(6, 9, 46), new THREE.MeshLambertMaterial({ color: 0x77716a })); facade.position.set(46, 4.5, 0); scene.add(facade);
+const winMat = new THREE.MeshLambertMaterial({ color: 0x2a3140, emissive: new THREE.Color(1, 0.78, 0.5), emissiveIntensity: 0 });
+const winGeo = new THREE.PlaneGeometry(3.0, 1.4);
+for (let k = 0; k < 2; k++) for (let i = -4; i <= 4; i++) { const w = new THREE.Mesh(winGeo, winMat); w.position.set(42.98, 2 + k * 4, i * 5); w.rotation.y = -Math.PI / 2; scene.add(w); }
+
+/* ---------- vegetación instanciada (pocas llamadas de dibujo) ---------- */
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const LEAF_C = [0x3f7a35, 0x4f8a3e, 0x2f6328, 0x6a9a4a, 0x5f8f3a, 0x7aa04e].map(c => new THREE.Color(c));
+const inst = { leaf: [], branch: [], blade: [] };
+const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const add = (k, pos, q, s, c) => inst[k].push({ m: new THREE.Matrix4().compose(pos.clone(), q.clone(), s), c, p: pos.clone() });
+function shrub(p, s = 1, n = 7) {
+  for (let i = 0; i < n; i++) { const a = rnd() * 6.28, d = rnd() * 0.35 * s, k = (0.22 + rnd() * 0.2) * s;
+    _v.set(p.x + Math.cos(a) * d, p.y + k * 0.8 + rnd() * 0.15 * s, p.z + Math.sin(a) * d);
+    _q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, 0)); add('leaf', _v, _q, new THREE.Vector3(k, k * 0.85, k), LEAF_C[(rnd() * 4) | 0]); }
+}
+function grassTuft(p, s = 1) { // gramínea ornamental
+  for (let i = 0; i < 22; i++) { _v.set(p.x + (rnd() - 0.5) * 0.12, p.y + 0.32 * s, p.z + (rnd() - 0.5) * 0.12); _q.setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.9, rnd() * 6, (rnd() - 0.5) * 0.9));
+    add('blade', _v, _q, new THREE.Vector3(1, s, 1), LEAF_C[3 + ((rnd() * 3) | 0)]); }
+}
+const trunks = [];
+function tree(p, H = 4.8) { // conífera tipo araucaria (corte de la banca exterior)
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, H, 7), M.bark); trunk.position.copy(p); trunk.position.y += H / 2; trunk.castShadow = true; world.add(trunk); trunks.push(trunk);
+  const whorls = 9, rot0 = rnd() * 6;
+  for (let i = 0; i < whorls; i++) {
+    const t = i / (whorls - 1), y = p.y + 1.5 + t * (H - 1.7), Lb = 1.25 * (1 - t) + 0.3;
+    for (let k = 0; k < 7; k++) {
+      const a = rot0 + i * 0.5 + k * Math.PI * 2 / 7 + (rnd() - 0.5) * 0.3, up = 0.12 + rnd() * 0.12;
+      const dir = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
+      _q.setFromUnitVectors(UP, dir); _v.copy(p).setY(y).addScaledVector(dir, Lb / 2);
+      add('branch', _v, _q, new THREE.Vector3(1, Lb, 1), new THREE.Color(0x4a3626));
+      for (const f of [0.3, 0.55, 0.78, 1.0]) {
+        const sz = 0.62 * (0.16 + 0.16 * f) * (0.8 + rnd() * 0.4) * (0.75 + 0.35 * (1 - t));
+        _v.copy(p).setY(y).addScaledVector(dir, Lb * f); _v.y += -0.05 * f + (rnd() - 0.5) * 0.12; _v.x += (rnd() - 0.5) * 0.1; _v.z += (rnd() - 0.5) * 0.1;
+        _q.setFromEuler(new THREE.Euler(rnd() * 0.4, a, rnd() * 0.4));
+        add('leaf', _v, _q, new THREE.Vector3(sz * 1.2, sz * 0.65, sz), LEAF_C[(i + k) % 3]);
+      }
+    }
+  }
+  for (let j = 0; j < 3; j++) { _v.copy(p).setY(p.y + H + 0.05 - j * 0.12); add('leaf', _v, new THREE.Quaternion(), new THREE.Vector3(0.28 - j * 0.03, 0.22, 0.28 - j * 0.03), LEAF_C[j % 3]); }
+}
+function treePit(p, th) { // alcorque cuadrado 0.90 m
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.9), M.pit); box.position.copy(p).setY(SOIL_H + 0.03); box.rotation.y = th * D2R; box.receiveShadow = true; world.add(box);
+  const grate = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), M.soil); grate.rotation.x = -Math.PI / 2; grate.position.copy(p).setY(SOIL_H + 0.065); world.add(grate);
+}
+
+/* ---------- estacas L3 (KYR068541, GU10 4.6 W, 3000 K, 36°) ---------- */
+const stakes = [];
+const stakeBody = new THREE.CylinderGeometry(0.029, 0.029, 0.17, 10);
+const stakeVisor = new THREE.CylinderGeometry(0.032, 0.032, 0.07, 10, 1, true, 0, Math.PI);
+const lensGeo = new THREE.CircleGeometry(0.022, 10);
+const beamMat = new THREE.MeshBasicMaterial({ color: K3000, alphaMap: beamTex, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: DS });
+const spriteMat = new THREE.SpriteMaterial({ map: dotTex, color: K3000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+function stake(base, target) {
+  const g = new THREE.Group(); g.position.copy(base); world.add(g);
+  const dir = new THREE.Vector3().subVectors(target, base.clone().add(new THREE.Vector3(0, 0.12, 0))).normalize();
+  const head = new THREE.Group(); head.position.y = 0.12; head.quaternion.setFromUnitVectors(UP, dir); g.add(head);
+  head.add(new THREE.Mesh(stakeBody, M.black));
+  const visor = new THREE.Mesh(stakeVisor, M.black); visor.position.y = 0.115; head.add(visor);
+  const lens = new THREE.Mesh(lensGeo, M.lens); lens.position.y = 0.087; lens.rotation.x = -Math.PI / 2; head.add(lens);
+  const lensPos = base.clone().add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(dir, 0.09);
+  const L = Math.min(3.4, lensPos.distanceTo(target) * 1.3);
+  const cg = new THREE.ConeGeometry(L * Math.tan(18 * D2R), L, 16, 1, true); cg.translate(0, -L / 2, 0);
+  const cone = new THREE.Mesh(cg, beamMat); cone.position.copy(lensPos); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); world.add(cone); beams.push(cone);
+  const sp = new THREE.Sprite(spriteMat); sp.position.copy(lensPos).addScaledVector(dir, 0.02); sp.scale.setScalar(0.35); world.add(sp); lensGlows.push(sp);
+  stakes.push({ p: lensPos, d: dir });
+}
+function socket(rW, dir, th) { // tomacorriente doble con USB-C
+  const p = polar(rW + dir * 0.006, th, (BACK_TOP + WALL_H) / 2 + 0.005);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.075, 0.012), M.socket); m.position.copy(p); m.lookAt(polar(rW + dir * 2, th, p.y)); world.add(m);
+}
+
+/* ================== MODELO ================== */
+const RC = 2.40; // banca central (Jardinera 1)
+bench(RC, +1, 0, 360); wall(RC, +1, 0, 360);
+ring(0.001, SOIL_H, RC - WALL_T, SOIL_H, 0, 360, M.grass, 48);
+[0, 90, 180, 270].forEach(th => socket(RC, +1, th + 45));
+tree(new THREE.Vector3(0, SOIL_H, 0), 3.4);
+for (let i = 0; i < 3; i++) grassTuft(polar(1.5, i * 120 + 30, SOIL_H), 0.9);
+for (let i = 0; i < 3; i++) shrub(polar(1.55, 150 + i * 120, SOIL_H), 0.75, 6);
+for (let i = 0; i < 3; i++) { const th = 90 + i * 120; stake(polar(1.85, th, SOIL_H), polar(0.15, th, 2.6)); }
+const RI = 6.15, RO = 8.20, RP = (RI + RO) / 2; // bancas dobles en arco, eje de jardinera 2 ≈ 7.18 m
+for (const s of [+1, -1]) {
+  const a = s > 0 ? 20 : -160, b = s > 0 ? 160 : -20;
+  bench(RI, -1, a, b); wall(RI, -1, a, b); bench(RO, +1, a, b); wall(RO, +1, a, b);
+  for (const th of [a, b]) cap([[0, 0], [RO - RI, 0], [RO - RI, WALL_H], [0, WALL_H]], u => RI + u, th, M.concrete);
+  ring(RI + WALL_T, SOIL_H, RO - WALL_T, SOIL_H, a, b, M.grass);
+  for (const th of [a + 32, a + 70, a + 108]) { // 3 árboles en alcorque + 2 estacas c/u
+    treePit(polar(RP, th), th); tree(polar(RP, th, SOIL_H), 4.4 + rnd() * 0.8);
+    stake(polar(RP - 0.62, th, SOIL_H), polar(RP - 0.1, th, 3.1)); stake(polar(RP + 0.62, th, SOIL_H), polar(RP + 0.1, th, 3.1));
+    shrub(polar(RP - 0.35, th + 9, SOIL_H), 0.7, 5); shrub(polar(RP + 0.35, th - 9, SOIL_H), 0.7, 5);
+  }
+  for (const [th, dth] of [[a + 7, 1], [b - 7, -1]]) { // jardineras 3 y 4
+    tree(polar(RP, th + 2 * dth, SOIL_H), 2.6); shrub(polar(RP, th + 6 * dth, SOIL_H), 0.8, 7);
+    grassTuft(polar(RP + 0.55, th + dth, SOIL_H)); grassTuft(polar(RP - 0.55, th + dth, SOIL_H));
+    stake(polar(RP - 0.5, th - 4 * dth, SOIL_H), polar(RP - 0.05, th + 2 * dth, 2.2)); stake(polar(RP + 0.5, th - 4 * dth, SOIL_H), polar(RP + 0.05, th + 2 * dth, 2.2));
+  }
+  for (const th of [a + 20, a + 50, a + 90, a + 120]) grassTuft(polar(RP + (rnd() - 0.5) * 0.8, th, SOIL_H), 0.8);
+  [a + 32, a + 70, a + 108].forEach(th => { socket(RI, -1, th + 12); socket(RO, +1, th - 12); });
+}
+// arbolado perimetral sobre el césped (contexto)
+for (let i = 0; i < 10; i++) { const th = i * 36 + 18; if (Math.abs(((th + 540) % 360) - 180) > 150) continue; tree(polar(17 + rnd() * 3, th, 0), 5 + rnd() * 1.5); }
+for (let i = 0; i < 16; i++) shrub(polar(14 + rnd() * 1.5, i * 22.5 + 11, 0), 1.1, 6);
+
+// luz nocturna "horneada" por instancia: cada hoja se ilumina según las estacas que la apuntan
+const cIn = Math.cos(14 * D2R), cOut = Math.cos(24 * D2R), _d = new THREE.Vector3();
+function nightColor(p, base) {
+  let lit = 0;
+  for (const s of stakes) { _d.subVectors(p, s.p); const L = _d.length(); if (L > 6) continue; _d.divideScalar(L);
+    const c = _d.dot(s.d); if (c < cOut) continue; const k = Math.min(1, (c - cOut) / (cIn - cOut)); lit += k * k * 2.4 / (1 + 0.35 * L * L); }
+  lit = Math.min(lit, 2.2);
+  const k = lit * 1.5; return new THREE.Color().setRGB(base.r * (0.08 + K3000.r * k) + 0.02 * lit, base.g * (0.09 + K3000.g * k) + 0.015 * lit, base.b * (0.12 + K3000.b * k));
+}
+const ico = new THREE.IcosahedronGeometry(1, 1);
+const GEO = { leaf: ico, branch: new THREE.CylinderGeometry(0.025, 0.04, 1, 4), blade: new THREE.ConeGeometry(0.015, 0.7, 3) };
+const instMeshes = [], dayLeaf = new THREE.MeshLambertMaterial({ color: 0xffffff }), nightLeaf = new THREE.MeshBasicMaterial({ color: 0xffffff });
+for (const k in inst) {
+  const arr = inst[k], im = new THREE.InstancedMesh(GEO[k], dayLeaf, arr.length);
+  const day = new Float32Array(arr.length * 3), night = new Float32Array(arr.length * 3);
+  arr.forEach((o, i) => { im.setMatrixAt(i, o.m); o.c.toArray(day, i * 3); nightColor(o.p, o.c).toArray(night, i * 3); });
+  im.instanceColor = new THREE.InstancedBufferAttribute(day.slice(), 3);
+  im.castShadow = true; im.receiveShadow = k !== 'blade'; im.userData = { day, night }; world.add(im); instMeshes.push(im);
+}
+
+/* ---------- cielo, estrellas y luces ---------- */
+const skyGeo = new THREE.SphereGeometry(200, 24, 12), skyCol = new Float32Array(skyGeo.attributes.position.count * 3);
+skyGeo.setAttribute('color', new THREE.BufferAttribute(skyCol, 3));
+const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false })); scene.add(sky);
+function paintSky(top, bot) { const a = new THREE.Color(top), b = new THREE.Color(bot), c = new THREE.Color(), p = skyGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = Math.pow(Math.max(0, Math.min(1, p.getY(i) / 200 * 1.6 + 0.05)), 0.7); c.copy(b).lerp(a, t).toArray(skyCol, i * 3); } skyGeo.attributes.color.needsUpdate = true; }
+const starPos = []; for (let i = 0; i < 260; i++) { const a = Math.random() * 6.283, e = 0.15 + Math.random() * 1.3; starPos.push(Math.cos(a) * Math.cos(e) * 190, Math.sin(e) * 190, Math.sin(a) * Math.cos(e) * 190); }
+const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 }));
+scene.add(stars);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true;
+const SM = isTouch ? 1024 : 2048; sun.shadow.mapSize.set(SM, SM);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
+scene.add(sun); scene.add(sun.target);
+
+let night = false;
+function setNight(n) {
+  night = n;
+  scene.fog = new THREE.Fog(n ? 0x0c1322 : 0xd3deea, n ? 22 : 35, n ? 110 : 150);
+  paintSky(n ? 0x02040c : 0x4f86cf, n ? 0x1a2338 : 0xe2ebf4);
+  hemi.color.set(n ? 0x5a6f9a : 0xd6e7ff); hemi.groundColor.set(n ? 0x16120e : 0x7a6a55); hemi.intensity = n ? 0.9 : 1.5;
+  sun.color.set(n ? 0x9fb4ff : 0xfff0da); sun.intensity = n ? 0.25 : 2.6; sun.position.set(n ? -10 : 13, n ? 22 : 21, n ? -8 : 9);
+  renderer.toneMappingExposure = n ? 1.4 : 0.95;
+  stars.visible = n; beams.forEach(b => b.visible = n); glowMeshes.forEach(g => g.visible = n); lensGlows.forEach(g => g.visible = n);
+  M.led.color.copy(K2300).multiplyScalar(n ? 3.2 : 0.9); M.lens.color.copy(K3000).multiplyScalar(n ? 4 : 0.25);
+  M.recess.emissiveIntensity = n ? 0.35 : 0; woodMats.forEach(m => m.emissiveIntensity = n ? 0.07 : 0); winMat.emissiveIntensity = n ? 0.35 : 0;
+  for (const im of instMeshes) { im.material = n ? nightLeaf : dayLeaf; im.instanceColor.array.set(n ? im.userData.night : im.userData.day); im.instanceColor.needsUpdate = true; }
+  trunks.forEach(t => t.material = n ? M.barkN : M.bark);
+  renderer.shadowMap.needsUpdate = true;
+  bDN.textContent = n ? '☀️ Día' : '🌙 Noche';
+}
+
+/* ---------- recorrido guiado ---------- */
+const E = 1.6; // altura de ojos
+const STOPS = [
+  { p: polar(15.5, 180, E), t: new THREE.Vector3(0, 1.3, 0), T: 'Acceso oeste', D: 'Llegas a la Zona Seating Exterior: una plaza circular de ~26 m de diámetro con adoquín de 60×30 cm.' },
+  { p: polar(4.4, 166, E), t: polar(6.0, 128, 0.7), T: 'Anillo de circulación', D: 'Pasillo de ~2 m entre la banca central y las bancas dobles en arco. Libre para caminar.' },
+  { p: polar(4.7, 112, E), t: new THREE.Vector3(0, 1.0, 0), T: 'Banca central · Jardinera 1', D: 'Banca circular de Ø 6.4 m alrededor de una araucaria, con 3 estacas de luz y 4 tomacorrientes.' },
+  { p: polar(3.9, 98, 1.5), t: polar(5.6, 58, 0.3), T: 'Banca doble · cara interior', D: 'Asiento de madera a 45 cm. Bajo el borde corre la cinta LED neón flex de 2300 K (detalle D-01/D-02).' },
+  { p: polar(4.3, 28, E), t: polar(RP, 50, 2.0), T: 'Estacas L3 y árboles', D: '23 estacas GU10 de 4.6 W, 3000 K y haz de 36° iluminan los árboles en alcorques de 0.90 m.' },
+  { p: polar(10.6, 6, E), t: polar(RP, 27, 1.0), T: 'Jardineras 3 y 4 · acceso este', D: 'Remates de cada arco con arbustos, gramíneas y 2 estacas. Por aquí se sale hacia el Faro.' },
+  { p: polar(10.8, -36, E), t: polar(8.9, -66, 0.5), T: 'Banca doble · cara exterior', D: 'La otra cara de la banca mira al césped. En los respaldos hay 16 tomacorrientes dobles con USB-C.' },
+  { p: polar(18, -100, 9.5), t: new THREE.Vector3(0, 0, 0), T: 'Vista general', D: 'Carga instalada 701 W · máxima demanda ≈ 0.49 kW. Cambia día / noche con el botón de arriba.' },
+];
+const VIA = [[polar(11, 180, E), polar(7.5, 177, E), polar(5, 172, E)], [polar(4.35, 140, E)], [polar(4.3, 105, E)], [polar(4.2, 62, E)],
+  [polar(4.4, 14, E), polar(7, 2, E), polar(9.6, 1, E)], [polar(10.7, -10, E), polar(10.7, -22, E)], [polar(12.5, -62, 3), polar(15.5, -86, 6.5)]];
+const SEGS = VIA.map((v, i) => { const c = new THREE.CatmullRomCurve3([STOPS[i].p, ...v, STOPS[i + 1].p], false, 'centripetal'); return { c, dur: Math.max(4, c.getLength() / 1.25) }; });
+const HOLD = 5.5;
+let tourI = 0, tourPhase = 'hold', tourT = 0, paused = false;
+const capT = document.getElementById('capT'), capD = document.getElementById('capD'), barB = document.querySelector('#bar b'), cPause = document.getElementById('cPause');
+function showCap(i, moving) { const s = STOPS[i]; capT.innerHTML = s.T + `<i>${i + 1}/${STOPS.length}</i>`; capD.textContent = moving ? 'Caminando…' : s.D; zoneEl.textContent = '📍 ' + s.T; }
+function goStop(i) { tourI = (i + STOPS.length) % STOPS.length; tourPhase = 'hold'; tourT = 0; showCap(tourI); }
+const smooth = x => x * x * (3 - 2 * x), lookT = new THREE.Vector3(), camT = new THREE.Vector3();
+function lookAtYP(from, to) { _d.subVectors(to, from); yaw = Math.atan2(-_d.x, -_d.z); pitch = Math.atan2(_d.y, Math.hypot(_d.x, _d.z)); }
+function tourUpdate(dt) {
+  if (!paused) tourT += dt;
+  if (tourPhase === 'hold') {
+    const s = STOPS[tourI]; camT.copy(s.p); lookT.copy(s.t);
+    const sway = Math.sin(tourT * 0.5) * 0.35 * Math.min(1, tourT / 2); // leve paneo
+    lookAtYP(camT, lookT); yaw += sway * 0.25;
+    barB.style.width = Math.min(100, tourT / HOLD * 100) + '%';
+    if (tourT > HOLD) { if (tourI === STOPS.length - 1) { goStop(0); return; } tourPhase = 'move'; tourT = 0; showCap(tourI + 1, true); }
+  } else {
+    const S = SEGS[tourI], u = Math.min(1, tourT / S.dur), e = smooth(u);
+    camT.copy(S.c.getPointAt(e));
+    lookT.copy(STOPS[tourI].t).lerp(STOPS[tourI + 1].t, smooth(Math.min(1, Math.max(0, (u - 0.15) / 0.75))));
+    // mirar hacia donde se camina al inicio, al objetivo al final
+    const ahead = S.c.getPointAt(Math.min(1, e + 0.06)); ahead.y = lookT.y * 0.3 + E * 0.7;
+    const w = Math.sin(Math.PI * u) * 0.6; lookT.lerp(ahead.add(_v.subVectors(ahead, camT).multiplyScalar(3)), w);
+    lookAtYP(camT, lookT); barB.style.width = (u * 100) + '%';
+    if (u >= 1) goStop(tourI + 1);
+  }
+  pos.copy(camT);
+}
+
+/* ---------- caminar libre: colisiones 2D simples ---------- */
+const pos = new THREE.Vector3(), vel = new THREE.Vector3();
+let yaw = 0, pitch = 0, mode = 'intro';
+function blocked(x, z) {
+  const r = Math.hypot(x, z), th = Math.abs(Math.atan2(-z, x) / D2R);
+  if (r < 3.45) return true; // banca central (r ≈ 3.2 m)
+  if (r > 5.1 && r < 9.25 && th > 18.5 && th < 161.5) return true; // bancas dobles
+  if (r > 60 || x > 42.5) return true;
+  return false;
+}
+function zoneName(x, z) {
+  const r = Math.hypot(x, z), th = Math.abs(Math.atan2(-z, x) / D2R);
+  if (r < 5.1) return r < 3.9 ? 'Banca central · Jardinera 1' : 'Anillo de circulación';
+  if (r > 13.3) return 'Césped perimetral';
+  if (th <= 20) return 'Acceso este · hacia el Faro'; if (th >= 160) return 'Acceso oeste';
+  return 'Banca doble · cara exterior';
+}
+const keys = {}, joy = { x: 0, y: 0, id: null }, look = { id: null, x: 0, y: 0 };
+const zoneEl = document.getElementById('zone'), overlay = document.getElementById('overlay'), bDN = document.getElementById('bDN'), bMode = document.getElementById('bMode');
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyN') setNight(!night); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (mode === 'guia') { if (e.code === 'ArrowRight' && !keys.KeyD) goStop(tourI + 1); if (e.code === 'ArrowLeft') goStop(tourI - 1); }
+  if (mode === 'guia' && /^Key[WASD]$|^ArrowUp$|^ArrowDown$/.test(e.code)) setMode('libre'); });
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const turn = (dx, dy, k) => { yaw -= dx * k; pitch = Math.max(-1.3, Math.min(1.3, pitch - dy * k)); };
+let mouseDrag = false;
+canvas.addEventListener('mousedown', e => { if (mode === 'libre') { mouseDrag = true; e.preventDefault(); } });
+addEventListener('mouseup', () => mouseDrag = false);
+addEventListener('mousemove', e => { if (mouseDrag) turn(e.movementX, e.movementY, 0.004); });
+const joyEl = document.getElementById('joy'), knob = document.getElementById('knob');
+function joyMove(t) { const r = joyEl.getBoundingClientRect(); let x = (t.clientX - r.left - r.width / 2) / (r.width / 2), y = (t.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; }
+joyEl.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; joy.id = t.identifier; joyMove(t); }, { passive: false });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; } }, { passive: false });
+addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) joyMove(t); else if (t.identifier === look.id && mode === 'libre') { turn(t.clientX - look.x, t.clientY - look.y, 0.006); look.x = t.clientX; look.y = t.clientY; } } e.preventDefault(); }, { passive: false });
+const endT = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } if (t.identifier === look.id) look.id = null; } };
+addEventListener('touchend', endT); addEventListener('touchcancel', endT);
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+function setMode(m) {
+  if (m === 'libre' && mode !== 'libre') { // seguir desde donde está la cámara, a ras del piso
+    pos.y = E; if (blocked(pos.x, pos.z) || Math.hypot(pos.x, pos.z) > 20) { pos.copy(polar(4.4, 160, E)); lookAtYP(pos, new THREE.Vector3(0, 1, 0)); }
+    pitch = Math.max(-0.5, Math.min(0.4, pitch)); vel.set(0, 0, 0);
+  }
+  if (m === 'guia') { paused = false; cPause.textContent = '⏸'; goStop(mode === 'intro' ? +(P.get('parada') || 0) : tourI); }
+  mode = m; overlay.classList.add('hidden');
+  document.body.classList.toggle('guia', m === 'guia'); document.body.classList.toggle('libre', m === 'libre');
+  bMode.textContent = m === 'guia' ? '🚶 Libre' : '🎬 Guiado';
+}
+document.getElementById('goGuia').onclick = () => setMode('guia');
+document.getElementById('goLibre').onclick = () => setMode('libre');
+bMode.onclick = () => setMode(mode === 'guia' ? 'libre' : 'guia');
+bDN.onclick = () => setNight(!night);
+document.getElementById('bHelp').onclick = () => { overlay.classList.remove('hidden'); document.body.classList.remove('guia', 'libre'); mode = 'intro'; };
+document.getElementById('cPrev').onclick = () => goStop(tourI - 1);
+document.getElementById('cNext').onclick = () => goStop(tourI + 1);
+cPause.onclick = () => { paused = !paused; cPause.textContent = paused ? '▶' : '⏸'; };
+
+/* ---------- bucle ---------- */
+function onResize() { camera.aspect = innerWidth / innerHeight; camera.fov = isTouch && innerWidth < innerHeight ? 72 : 62; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', onResize);
+setNight(P.has('noche'));
+if (P.get('modo') === 'guia' || P.get('modo') === 'libre') setMode(P.get('modo'));
+if (P.has('t') && mode === 'guia') tourT = +P.get('t');
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), acc = new THREE.Vector3();
+const clock = new THREE.Clock(); let time = 0, frames = 0, fpsT = 0, lastZone = '';
+const adaptive = !P.has('fixed');
+window.__minkaOK = true;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+  if (mode === 'intro') { const a = time * 0.06 + 2.4; pos.set(Math.cos(a) * 19, 8, Math.sin(a) * 19); lookAtYP(pos, new THREE.Vector3(0, 0.5, 0)); }
+  else if (mode === 'guia') tourUpdate(dt);
+  else {
+    fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    const ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+    const iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
+    acc.set(0, 0, 0).addScaledVector(fwd, iz).addScaledVector(right, ix); if (acc.lengthSq() > 1) acc.normalize();
+    acc.multiplyScalar(keys.ShiftLeft || keys.ShiftRight ? 4.2 : 1.9);
+    vel.lerp(acc, 1 - Math.exp(-dt * 8));
+    const nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
+    if (!blocked(nx, pos.z)) pos.x = nx; else vel.x = 0;
+    if (!blocked(pos.x, nz)) pos.z = nz; else vel.z = 0;
+    const sp = Math.hypot(vel.x, vel.z); pos.y = E + Math.sin(time * 9) * 0.025 * Math.min(1, sp / 1.9);
+    const z = zoneName(pos.x, pos.z); if (z !== lastZone) { zoneEl.textContent = '📍 ' + z; lastZone = z; }
+  }
+  camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+  frames++; fpsT += dt;
+  if (fpsT > 2) { const fps = frames / fpsT; frames = 0; fpsT = 0; if (adaptive && fps < 32 && PR > 0.6) { PR = Math.max(0.6, PR * 0.85); renderer.setPixelRatio(PR); } else if (adaptive && fps > 55 && PR < Math.min(DPR, isTouch ? 1.5 : 1.75)) { PR = Math.min(Math.min(DPR, isTouch ? 1.5 : 1.75), PR * 1.1); renderer.setPixelRatio(PR); } window.__fps = fps; }
+  window.__frames = (window.__frames || 0) + 1;
+});
+</script>
+</body>
+</html>
