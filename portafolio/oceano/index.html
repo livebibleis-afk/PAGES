@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#02131c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Jardín Abisal — Exel</title>
+<meta name="description" content="Océano interactivo hecho 100% con código: algas, peces, medusas, rayos de luz y sonido procedural. Un solo archivo HTML.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#02131c;color:#e8fbff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+#hud{position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 6px #000a;z-index:4}
+#title{font-weight:700;font-size:16px;letter-spacing:.3px}
+#title span{font-weight:400;opacity:.8}
+#depth{font-size:12px;opacity:.75;margin-top:3px;font-variant-numeric:tabular-nums}
+#btns{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;z-index:12}
+#btns button{width:40px;height:40px;border-radius:50%;border:1px solid #fff3;background:#0007;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:17px;padding:0}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0000 0%,#000a 100%);z-index:10;padding:20px;box-sizing:border-box}
+#overlay.hidden{display:none}
+.card{max-width:430px;background:#03202bd0;border:1px solid #7fe3ff33;border-radius:18px;padding:22px 22px 18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 40px #0009;text-align:center}
+.card h1{margin:0 0 6px;font-size:26px;line-height:1.15}
+.card h1 small{font-weight:400;opacity:.75;font-size:18px}
+.sub{margin:0 0 14px;opacity:.82;font-size:14px;line-height:1.4}
+.card ul{list-style:none;padding:0;margin:0 0 16px;font-size:14px;line-height:1.8;text-align:left;display:inline-block}
+kbd{display:inline-block;min-width:16px;padding:0 5px;border:1px solid #fff5;border-bottom-width:2px;border-radius:5px;font:600 12px/18px system-ui,sans-serif;text-align:center;background:#fff1}
+.is-touch .desk,.is-desk .touch{display:none!important}
+#go{background:linear-gradient(135deg,#2fd6c7,#1f8fff);border:0;border-radius:999px;padding:12px 30px;font-size:17px;font-weight:700;color:#00141c;box-shadow:0 4px 22px #1fd6ff55}
+.note{font-size:11.5px;opacity:.6;margin:12px 0 0;line-height:1.4}
+#touchui{display:none}
+.is-touch.playing #touchui{display:block}
+#joy{position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff38;z-index:6}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#ffffff50;box-shadow:0 0 14px #7fe3ff77}
+#joy small{position:absolute;left:0;right:0;top:-20px;text-align:center;font-size:11px;opacity:.6}
+#tbtns{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,58px);gap:10px;z-index:6}
+#tbtns button{height:58px;border-radius:50%;border:1px solid #fff4;background:#ffffff1a;font-size:20px;padding:0}
+#tbtns button.on{background:#2fd6c770}
+#tbtns [data-k=turbo]{grid-column:span 2;border-radius:29px;font-size:15px;font-weight:600}
+#err{position:fixed;inset:auto 12px 12px 12px;background:#400c;color:#fff;padding:10px;border-radius:10px;font-size:13px;display:none;z-index:20}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="title">Jardín Abisal <span>— Exel</span></div><div id="depth">Profundidad — m</div></div>
+<div id="btns"><button id="mute" aria-label="Silenciar sonido" title="Sonido">🔊</button><button id="help" aria-label="Ayuda" title="Ayuda">?</button></div>
+<div id="overlay"><div class="card">
+  <h1>Jardín Abisal <small>— Exel</small></h1>
+  <p class="sub">Un océano hecho 100&nbsp;% con código: sin imágenes ni sonidos grabados. Todo se genera en tiempo real.</p>
+  <ul class="desk">
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> nadar · ratón para mirar</li>
+    <li><kbd>Shift</kbd> turbo · <kbd>Espacio</kbd> subir · <kbd>C</kbd> bajar</li>
+    <li><kbd>M</kbd> sonido · <kbd>Esc</kbd> pausa</li>
+  </ul>
+  <ul class="touch">
+    <li>🕹️ Joystick izquierdo: nadar</li>
+    <li>👆 Arrastra en la pantalla: mirar</li>
+    <li>▲ ▼ subir / bajar · ⚡ turbo</li>
+  </ul><br>
+  <button id="go">Sumergirse 🌊</button>
+  <p class="note">El sonido empieza al tocar. En iPhone, quita el modo silencio.</p>
+</div></div>
+<div id="touchui">
+  <div id="joy"><small>nadar</small><div id="knob"></div></div>
+  <div id="tbtns"><button data-k="up" aria-label="Subir">▲</button><button data-k="down" aria-label="Bajar">▼</button><button data-k="turbo" aria-label="Turbo">⚡ Turbo</button></div>
+</div>
+<div id="err"></div>
+<script>
+window.addEventListener('error',function(e){var d=document.getElementById('err');d.style.display='block';d.textContent='No se pudo iniciar el océano: '+(e.message||e);});
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* ---------- configuración y calidad adaptable ---------- */
+THREE.ColorManagement.enabled = false;
+const P = new URLSearchParams(location.search);
+const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+document.body.classList.add(isTouch ? 'is-touch' : 'is-desk');
+const cores = navigator.hardwareConcurrency || 4;
+const DPR = window.devicePixelRatio || 1;
+let Q = isTouch ? (cores >= 6 ? 0.6 : 0.42) : (cores >= 8 ? 1 : 0.75);
+if (DPR >= 3) Q *= 0.9;
+if (P.has('q')) Q = Math.max(0.2, Math.min(1.5, +P.get('q')));
+const MAXPR = Math.min(DPR, isTouch ? 1.5 : 1.75);
+let PR = MAXPR;
+
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch && DPR < 2, powerPreference: 'high-performance' });
+} catch (e) { throw new Error('Tu navegador no soporta WebGL.'); }
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(PR);
+renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 260);
+
+/* ---------- ruido y relieve (CPU) ---------- */
+function hash2(x, y) { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, o = 5) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); n += a; a *= .5; f *= 2.03; } return s / n; }
+function ground(x, z) {
+  let h = -28 + (fbm(x * .008 + 3.1, z * .008 - 1.7) - .5) * 26;
+  const r = 1 - Math.abs(vnoise(x * .02 + 11, z * .02) * 2 - 1); h += r * r * r * 7;
+  h += Math.pow(vnoise(x * .06, z * .06 + 7), 4) * 5;
+  const d = Math.hypot(x, z);
+  h -= 5 * Math.exp(-d * d / 9000);
+  h -= Math.max(0, d - 140) * .12;          // la plataforma cae hacia el abismo
+  return h;
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(20261129);
+const kelpDensity = (x, z) => {
+  const n = vnoise(x * .018 + 20, z * .018 - 4);
+  return Math.min(1, Math.max(0, (n - .42) / .2) + .9 * Math.exp(-((x - 4) ** 2 + (z + 26) ** 2) / 500));
+};
+
+/* ---------- GLSL compartido: cáusticas, luz y niebla ---------- */
+const U = { uTime: { value: 0 }, uFog: { value: new THREE.Color(.04, .25, .33) }, uFogD: { value: .02 } };
+const COMMON = `
+uniform float uTime; uniform vec3 uFog; uniform float uFogD;
+vec2 h22(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
+float cells(vec2 p,float t){
+  vec2 i=floor(p),f=fract(p);float d1=8.,d2=8.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+    vec2 g=vec2(float(x),float(y));vec2 o=h22(i+g);o=.5+.42*sin(t+6.2831*o);
+    float d=length(g+o-f);
+    if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;
+  }
+  return d2-d1;
+}
+float caustic(vec2 p,float t){
+  p+=vec2(sin(p.y*.35+t*.4),cos(p.x*.3-t*.35))*.9;
+  float a=cells(p*.85+vec2(t*.06,0.),t*.9);
+  float b=cells(p*1.37-vec2(0.,t*.05)+3.1,t*1.2);
+  return pow(1.-smoothstep(0.,.16,a),4.)*.55+pow(1.-smoothstep(0.,.13,b),4.)*.4;
+}
+float fogF(vec3 wp){float d=distance(wp,cameraPosition);return clamp(1.-exp(-uFogD*uFogD*d*d),0.,1.);}
+vec3 sea(vec3 col,vec3 wp,vec3 n,float cmul){
+  float dk=exp(wp.y*.035);
+  float sun=max(dot(n,normalize(vec3(.3,1.,.2))),0.);
+  float cs=cmul>0.?caustic(wp.xz,uTime)*max(n.y,0.)*dk*cmul:0.;
+  vec3 light=vec3(.10,.20,.26)+vec3(.55,.75,.80)*sun*(.3+.7*dk)+vec3(.9,1.,.95)*cs*1.25;
+  col*=light;
+  col*=mix(vec3(.35,.65,.85),vec3(1.),dk);
+  return mix(col,uFog,fogF(wp));
+}`;
+const VCOMMON = `uniform float uTime; uniform vec3 uFog; uniform float uFogD;
+float fogF(vec3 wp){float d=distance(wp,cameraPosition);return clamp(1.-exp(-uFogD*uFogD*d*d),0.,1.);}
+`;
+const mat = (vs, fs, extra = {}) => new THREE.ShaderMaterial({ ...extra, vertexShader: VCOMMON + vs, fragmentShader: COMMON + fs, uniforms: Object.assign({}, U, extra.uniforms || {}) });
+
+/* ---------- fondo marino ---------- */
+const TS = 700, SEG = Math.round(120 + 100 * Math.min(1, Q));
+{
+  const g = new THREE.PlaneGeometry(TS, TS, SEG, SEG); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
+  g.computeVertexNormals();
+  const m = mat(`varying vec3 vP;varying vec3 vN;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec3 vP;varying vec3 vN;
+float n1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+  vec3 n=normalize(vN);
+  float rip=sin(vP.x*1.6+sin(vP.z*.37)*2.5+vP.z*.3);
+  n=normalize(n+vec3(cos(vP.x*1.6)*.06*rip,0.,0.));
+  float slope=1.-n.y;
+  float g=n1(floor(vP.xz*7.))*.08;
+  vec3 sand=vec3(.72,.63,.45)*(.92+g+rip*.035);
+  vec3 rock=vec3(.27,.29,.29)*(.9+g);
+  vec3 col=mix(sand,rock,smoothstep(.22,.5,slope));
+  col=mix(col,vec3(.22,.32,.2),smoothstep(-.3,.8,sin(vP.x*.05+1.)*cos(vP.z*.043))*.3);
+  gl_FragColor=vec4(sea(col,vP,n,1.),1.);
+}`);
+  scene.add(new THREE.Mesh(g, m));
+}
+
+/* ---------- bosque de algas (instanciado) ---------- */
+const KELP = Math.round(5200 * Q);
+{
+  const g = new THREE.PlaneGeometry(1, 1, 1, 12); g.translate(0, .5, 0);
+  const data = new Float32Array(KELP * 3);
+  const mesh = new THREE.InstancedMesh(g, null, KELP);
+  const d = new THREE.Object3D();
+  let i = 0, guard = 0;
+  while (i < KELP && guard++ < KELP * 40) {
+    const x = (R() - .5) * 460, z = (R() - .5) * 460;
+    if (R() > kelpDensity(x, z)) continue;
+    const y = ground(x, z);
+    d.position.set(x, y - .3, z); d.rotation.set(0, R() * Math.PI * 2, 0);
+    d.scale.set(.45 + R() * .5, 1, 1); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+    const dens = kelpDensity(x, z);
+    data[i * 3] = R() * 6.28; data[i * 3 + 1] = 3 + Math.pow(R(), 1.3) * (8 + dens * 10); data[i * 3 + 2] = R();
+    i++;
+  }
+  mesh.count = i;
+  g.setAttribute('aData', new THREE.InstancedBufferAttribute(data, 3));
+  mesh.material = mat(`attribute vec3 aData;varying vec3 vP;varying vec2 vUv;varying float vT;
+void main(){
+  vec3 p=position;float y=p.y;float h=aData.y;
+  p.x*=(.35+.65*sin(min(y*1.15,1.)*3.14159))*(1.+.18*sin(y*h*2.2+aData.x));
+  p.y*=h;
+  vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);
+  float bend=y*y*h;
+  w.x+=(sin(uTime*.8+aData.x+w.z*.04)*.5+sin(uTime*1.7+aData.x*2.+w.x*.07)*.22)*bend*.22;
+  w.z+=(cos(uTime*.63+aData.x*1.3+w.x*.03)*.35)*bend*.18;
+  vP=w.xyz;vUv=uv;vT=aData.z;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`, `varying vec3 vP;varying vec2 vUv;varying float vT;
+void main(){
+  float y=vUv.y;
+  vec3 base=mix(vec3(.16,.2,.05),vec3(.55,.5,.13),y);
+  base=mix(base,base*vec3(.75,1.15,.8),vT);
+  float rib=1.-smoothstep(0.,.12,abs(vUv.x-.5));
+  base*=.85+.25*rib;
+  vec3 n=vec3(0.,.55,.0)+normalize(cameraPosition-vP)*.45;
+  vec3 col=sea(base*1.25,vP,normalize(n),.5);
+  gl_FragColor=vec4(col,1.);
+}`, { side: THREE.DoubleSide });
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+}
+
+/* ---------- rocas y corales ---------- */
+const LIT_VS = `attribute vec4 aColor;varying vec3 vP;varying vec3 vN;varying vec4 vC;varying float vY;
+void main(){vec3 p=position;
+  #ifdef SWAY
+  p.x+=sin(uTime*1.3+aColor.w*20.)*.12*p.y*p.y;
+  #endif
+  vY=p.y;mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(p,1.);vP=w.xyz;vN=normalize(mat3(m)*normal);vC=aColor;gl_Position=projectionMatrix*viewMatrix*w;}`;
+{
+  const N = Math.round(240 * Q);
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = .75 + vnoise(x * 2 + 9, z * 2 + y * 3) * .5; p.setXYZ(i, x * k, y * k * .7, z * k); }
+  g.computeVertexNormals();
+  const mesh = new THREE.InstancedMesh(g, null, N); const d = new THREE.Object3D(); const col = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const x = (R() - .5) * 480, z = (R() - .5) * 480, s = .5 + Math.pow(R(), 2) * 4;
+    d.position.set(x, ground(x, z) + s * .1, z); d.rotation.set(R() * .5, R() * 6.3, R() * .5); d.scale.set(s, s * (.6 + R() * .6), s * (.8 + R() * .5)); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+    const t = .22 + R() * .12; col.set([t, t * 1.05, t * 1.02, R()], i * 4);
+  }
+  g.setAttribute('aColor', new THREE.InstancedBufferAttribute(col, 4));
+  mesh.material = mat(LIT_VS, `varying vec3 vP;varying vec3 vN;varying vec4 vC;varying float vY;
+void main(){vec3 n=normalize(vN);vec3 c=vC.rgb*(1.+.25*smoothstep(.3,.9,n.y)*vec3(-.3,.4,-.2));gl_FragColor=vec4(sea(c,vP,n,1.),1.);}`);
+  mesh.frustumCulled = false; scene.add(mesh);
+}
+{
+  const N = Math.round(1500 * Q);
+  const g = new THREE.CylinderGeometry(.05, .1, 1, 6, 4, false); g.translate(0, .5, 0);
+  const mesh = new THREE.InstancedMesh(g, null, N); const d = new THREE.Object3D(); const col = new Float32Array(N * 4);
+  const pal = [[1, .45, .3], [1, .35, .6], [.7, .4, 1], [1, .8, .3], [.35, .9, .8]];
+  let i = 0;
+  while (i < N) {
+    const cx = (R() - .5) * 420, cz = (R() - .5) * 420; const c = pal[(R() * pal.length) | 0]; const k = 6 + (R() * 14) | 0;
+    for (let j = 0; j < k && i < N; j++, i++) {
+      const a = R() * 6.28, r = Math.sqrt(R()) * 1.6, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = .4 + R() * 1.4;
+      d.position.set(x, ground(x, z) - .05, z); d.rotation.set((R() - .5) * .5, R() * 6.3, (R() - .5) * .5); d.scale.set(1, h, 1); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+      col.set([c[0] * (.8 + R() * .3), c[1] * (.8 + R() * .3), c[2] * (.8 + R() * .3), R()], i * 4);
+    }
+  }
+  g.setAttribute('aColor', new THREE.InstancedBufferAttribute(col, 4));
+  mesh.material = mat(LIT_VS, `varying vec3 vP;varying vec3 vN;varying vec4 vC;varying float vY;
+void main(){vec3 n=normalize(vN);vec3 c=vC.rgb*(.55+.6*vY);vec3 o=sea(c,vP,n,.7);
+o+=vC.rgb*smoothstep(.85,1.,vY)*(.25+.15*sin(uTime*2.+vC.w*30.))*(1.-fogF(vP));gl_FragColor=vec4(o,1.);}`, { defines: { SWAY: 1 } });
+  mesh.frustumCulled = false; scene.add(mesh);
+}
+
+/* ---------- superficie vista desde abajo ---------- */
+const surface = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 1, 1).rotateX(Math.PI / 2), mat(
+`varying vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec3 vP;
+void main(){
+  vec2 q=vP.xz*.22+vec2(sin(vP.z*.05+uTime*.2),cos(vP.x*.05-uTime*.15));
+  float v=cells(q+uTime*.03,uTime*.6);
+  float b=pow(1.-smoothstep(0.,.45,v),2.);
+  vec3 col=mix(vec3(.2,.52,.6),vec3(.75,.95,1.),b*.4);
+  float dx=length(vP.xz-cameraPosition.xz);float ang=atan(dx,max(-cameraPosition.y,.5));
+  col*=mix(1.7,.55,smoothstep(.75,.98,ang));
+  gl_FragColor=vec4(mix(col,uFog,fogF(vP)*.85),1.);
+}`, { side: THREE.DoubleSide }));
+surface.frustumCulled = false; scene.add(surface);
+
+/* ---------- rayos de luz ---------- */
+const RAYS = Math.round(10 + 8 * Q), RCELL = 90;
+const rays = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0), null, RAYS);
+const rayBase = [];
+{
+  const ph = new Float32Array(RAYS);
+  for (let i = 0; i < RAYS; i++) { rayBase.push([R() * RCELL, R() * RCELL, 3 + R() * 7, 45 + R() * 30, (R() - .5) * .35]); ph[i] = R(); }
+  rays.geometry.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
+  rays.material = mat(`attribute float aPh;varying vec2 vUv;varying float vPh;varying vec3 vP;
+void main(){vUv=uv;vPh=aPh;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec2 vUv;varying float vPh;varying vec3 vP;
+void main(){
+  float e=smoothstep(0.,.5,vUv.x)*smoothstep(1.,.5,vUv.x);
+  float fall=pow(vUv.y,1.6);
+  float fl=.55+.45*sin(uTime*.5+vPh*6.)*sin(uTime*.23+vPh*3.);
+  float d=distance(vP,cameraPosition);
+  float a=e*e*fall*fl*smoothstep(2.,9.,d)*exp(-d*.02)*.32;
+  gl_FragColor=vec4(vec3(.7,.95,1.),a);
+}`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  rays.frustumCulled = false; scene.add(rays);
+}
+
+/* ---------- nieve marina (partículas) y burbujas ---------- */
+const BOX = 60;
+const snowU = { uSize: { value: 1 }, uBox: { value: BOX } };
+{
+  const N = Math.round(3000 * Q); const pos = new Float32Array(N * 3), r = new Float32Array(N);
+  for (let i = 0; i < N; i++) { pos.set([R() * BOX, R() * BOX, R() * BOX], i * 3); r[i] = R(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 1));
+  const m = mat(`uniform float uSize;uniform float uBox;attribute float aR;varying float vA;
+void main(){vec3 p=position;
+  p.y+=sin(uTime*.3+aR*20.)*.3-uTime*.12*aR;p.x+=sin(uTime*.2+aR*10.)*.6+uTime*.05;
+  p=cameraPosition+mod(p-cameraPosition+uBox*.5,uBox)-uBox*.5;
+  vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;
+  gl_PointSize=uSize*(.4+aR)/max(d,.1);
+  vA=smoothstep(uBox*.5,uBox*.12,d)*smoothstep(.3,1.5,d);}`,
+`varying float vA;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.78,.92,.88),smoothstep(.5,0.,r)*vA*.55);}`,
+    { uniforms: snowU, transparent: true, depthWrite: false });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+}
+const bubU = { uSize: { value: 1 } };
+const vents = [];
+{
+  const NV = 7, PER = Math.round(70 * Q + 20), N = NV * PER;
+  const pos = new Float32Array(N * 3), a = new Float32Array(N * 2);
+  for (let v = 0; v < NV; v++) {
+    const ang = v / NV * 6.28 + R(), rad = 15 + R() * 70, x = Math.cos(ang) * rad, z = Math.sin(ang) * rad - 20, y = ground(x, z);
+    vents.push([x, y, z]);
+    for (let k = 0; k < PER; k++) { const i = v * PER + k; pos.set([x + (R() - .5) * .6, y, z + (R() - .5) * .6], i * 3); a.set([R(), -y - .5], i * 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.BufferAttribute(a, 2));
+  const m = mat(`uniform float uSize;attribute vec2 aB;varying float vA;
+void main(){vec3 p=position;float r=aB.x;float y=mod(uTime*(1.2+r*1.6)+r*97.,aB.y);
+  p.y+=y;p.x+=sin(y*1.7+r*6.)*.25*(.3+y*.03);p.z+=cos(y*1.3+r*9.)*.25*(.3+y*.03);
+  vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;
+  gl_PointSize=uSize*(.6+r*.8+y*.012)/max(d,.1);vA=(1.-fogF(p))*smoothstep(0.,1.,y);}`,
+`varying float vA;void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,.42,r)*(.25+.75*smoothstep(.28,.44,r));
+  a+=smoothstep(.12,.0,length(gl_PointCoord-vec2(.35,.35)))*.8;gl_FragColor=vec4(vec3(.85,.97,1.),a*vA*.7);}`,
+    { uniforms: bubU, transparent: true, depthWrite: false });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+}
+
+/* ---------- medusas (animadas 100% en GPU) ---------- */
+{
+  const NJ = Math.round(8 + 10 * Q);
+  const JV = `attribute vec3 aBase;attribute vec2 aJ;
+vec3 drift(vec3 b,float ph,float t){return b+vec3(sin(t*.07+ph)*6.,sin(t*.21+ph*2.)*2.5,cos(t*.05+ph*1.3)*6.);}
+float pulse(float t,float ph){return .5+.5*sin(t*1.6+ph*5.);}`;
+  const bell = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed();
+  const bp = bell.attributes.position.array, bn = bell.attributes.normal.array, nv = bp.length / 3;
+  const P1 = new Float32Array(NJ * nv * 3), N1 = new Float32Array(NJ * nv * 3), B1 = new Float32Array(NJ * nv * 3), J1 = new Float32Array(NJ * nv * 2);
+  const TN = 8, TSG = 10, P2 = [], B2 = [], J2 = [];
+  for (let j = 0; j < NJ; j++) {
+    const a = R() * 6.28, r = 8 + R() * 70, x = Math.cos(a) * r, z = Math.sin(a) * r - 15, y = Math.min(-4, ground(x, z) + 6 + R() * 14);
+    const ph = R() * 6.28, sz = .5 + R() * .7;
+    P1.set(bp, j * nv * 3); N1.set(bn, j * nv * 3);
+    for (let k = 0; k < nv; k++) { B1.set([x, y, z], (j * nv + k) * 3); J1.set([ph, sz], (j * nv + k) * 2); }
+    for (let t = 0; t < TN; t++) { const ang = t / TN * 6.28; for (let s = 0; s < TSG; s++) { P2.push(ang, s / TSG, 0, ang, (s + 1) / TSG, 0); B2.push(x, y, z, x, y, z); J2.push(ph, sz, ph, sz); } }
+  }
+  const g1 = new THREE.BufferGeometry();
+  g1.setAttribute('position', new THREE.BufferAttribute(P1, 3)); g1.setAttribute('normal', new THREE.BufferAttribute(N1, 3));
+  g1.setAttribute('aBase', new THREE.BufferAttribute(B1, 3)); g1.setAttribute('aJ', new THREE.BufferAttribute(J1, 2));
+  const m1 = mat(JV + `varying vec3 vP;varying vec3 vN;varying float vY;varying float vH;
+void main(){vec3 p=position;float pu=pulse(uTime,aJ.x);float rim=1.-p.y;
+  p.xz*=1.+.2*pu*rim-.08*pu;p.y*=.7+.25*(1.-pu);
+  vec3 w=drift(aBase,aJ.x,uTime)+p*aJ.y;vP=w;vN=normal;vY=position.y;vH=fract(aJ.x*1.7);
+  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+`varying vec3 vP;varying vec3 vN;varying float vY;varying float vH;
+void main(){vec3 v=normalize(cameraPosition-vP);float fr=pow(1.-abs(dot(v,normalize(vN))),2.);
+  vec3 c=mix(vec3(1.,.42,.8),vec3(.45,.65,1.),vH);
+  float a=(.12+fr*.9+smoothstep(.2,0.,vY)*.35)*(1.-fogF(vP));
+  gl_FragColor=vec4(c*(.8+.4*sin(uTime*1.6+vH*20.)),a*.75);}`,
+    { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const jm = new THREE.Mesh(g1, m1); jm.frustumCulled = false; scene.add(jm);
+  const g2 = new THREE.BufferGeometry();
+  g2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g2.setAttribute('aBase', new THREE.Float32BufferAttribute(B2, 3)); g2.setAttribute('aJ', new THREE.Float32BufferAttribute(J2, 2));
+  const m2 = mat(JV + `varying float vT;varying vec3 vP;varying float vH;
+void main(){float ang=position.x,t=position.y;
+  vec3 p=vec3(cos(ang)*.8,-t*4.,sin(ang)*.8);p.xz*=1.-t*.35;
+  p.x+=sin(uTime*1.3+t*5.+aJ.x*7.+ang)*.4*t;p.z+=cos(uTime*1.1+t*4.+aJ.x*5.+ang)*.4*t;
+  vec3 w=drift(aBase,aJ.x,uTime)+p*aJ.y;vP=w;vT=t;vH=fract(aJ.x*1.7);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+`varying float vT;varying vec3 vP;varying float vH;
+void main(){vec3 c=mix(vec3(1.,.5,.85),vec3(.5,.7,1.),vH);gl_FragColor=vec4(c,(1.-vT)*.5*(1.-fogF(vP)));}`,
+    { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const tl = new THREE.LineSegments(g2, m2); tl.frustumCulled = false; scene.add(tl);
+}
+
+/* ---------- peces (cardúmenes) ---------- */
+function fishGeometry() {
+  const body = new THREE.SphereGeometry(.5, 12, 8); body.scale(.3, .5, 1);
+  const p = body.attributes.position;
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z < 0) { const k = Math.max(1 + z * 1.3, .22); p.setX(i, p.getX(i) * k); p.setY(i, p.getY(i) * Math.max(k, .3)); } }
+  const b = body.toNonIndexed().attributes.position.array;
+  const fins = [0, 0, -.4, 0, .3, -.8, 0, .04, -.6, 0, 0, -.4, 0, -.04, -.6, 0, -.3, -.8, 0, .22, .12, 0, .4, -.08, 0, .18, -.22];
+  const all = new Float32Array(b.length + fins.length); all.set(b); all.set(fins, b.length);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.computeVertexNormals(); return g;
+}
+const schools = [], fishList = [];
+const NF = Math.round(60 + 110 * Q);
+const fishMesh = new THREE.InstancedMesh(fishGeometry(), null, NF);
+{
+  const kinds = [[.75, .82, .9, 0, .5], [1, .78, .15, 0, .45], [1, .45, .15, 1, .5], [.3, .55, 1, 1, .4], [.85, .9, .95, 0, 1.4]];
+  const NS = 6; const col = new Float32Array(NF * 4), ph = new Float32Array(NF);
+  for (let s = 0; s < NS; s++) {
+    const a = s / NS * 6.28, r = 20 + R() * 45;
+    if (s === 0) { schools.push({ ox: 3, oz: -16, R: 7, sp: .07, ph: 0, h: 5, k: kinds[0], cx: 0, cy: 0, cz: 0 }); continue; }
+    schools.push({ ox: Math.cos(a) * r, oz: Math.sin(a) * r - 20, R: 18 + R() * 30, sp: (.04 + R() * .05) * (R() < .5 ? -1 : 1), ph: R() * 6.28, h: 4 + R() * 6, k: kinds[s % kinds.length], cx: 0, cy: 0, cz: 0 });
+  }
+  for (let i = 0; i < NF; i++) {
+    const s = schools[i % NS], k = s.k;
+    const sc = k[4] * (.8 + R() * .4) * (k[4] > 1 ? 1 : 1);
+    fishList.push({ s, off: new THREE.Vector3((R() - .5) * 7, (R() - .5) * 3, (R() - .5) * 7), p: new THREE.Vector3(s.ox + (R() - .5) * 10, ground(s.ox, s.oz) + s.h, s.oz + (R() - .5) * 10), v: new THREE.Vector3(), sc, w: R() * 6.28 });
+    col.set([k[0] * (.85 + R() * .2), k[1] * (.85 + R() * .2), k[2] * (.85 + R() * .2), k[3]], i * 4); ph[i] = R();
+  }
+  fishMesh.geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(col, 4));
+  fishMesh.geometry.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
+  fishMesh.material = mat(`attribute vec4 aColor;attribute float aPh;varying vec3 vP;varying vec3 vN;varying vec4 vC;varying vec3 vL;
+void main(){vec3 p=position;float sw=sin(uTime*9.+aPh*6.28-p.z*5.);p.x+=sw*.09*smoothstep(.5,-.8,p.z);vL=position;
+  mat4 m=modelMatrix*instanceMatrix;vec4 w=m*vec4(p,1.);vP=w.xyz;vN=normalize(mat3(m)*normal);vC=aColor;gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec3 vP;varying vec3 vN;varying vec4 vC;varying vec3 vL;
+void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 c=vC.rgb;
+  c=mix(c,vec3(.92,.94,.96),smoothstep(0.,-.18,vL.y)*.55);
+  if(vC.a>.5)c*=.55+.45*step(0.,sin(vL.z*18.));
+  if(length(vec2(vL.y-.05,vL.z-.33))<.045&&abs(vL.x)>.06)c=vec3(.02);
+  vec3 o=sea(c*1.2,vP,n,.6);
+  o+=pow(1.-abs(dot(normalize(cameraPosition-vP),n)),3.)*.18*(1.-fogF(vP));
+  gl_FragColor=vec4(o,1.);}`, { side: THREE.DoubleSide });
+  fishMesh.frustumCulled = false; scene.add(fishMesh);
+}
+const tmpO = new THREE.Object3D(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
+function updateFish(t, dt, cam) {
+  for (const s of schools) { const a = t * s.sp + s.ph; s.cx = s.ox + Math.sin(a) * s.R; s.cz = s.oz + Math.cos(a * .8) * s.R * .8; s.cy = ground(s.cx, s.cz) + s.h + Math.sin(a * 1.3) * 2; }
+  for (let i = 0; i < fishList.length; i++) {
+    const f = fishList[i], s = f.s;
+    tA.set(s.cx + f.off.x + Math.sin(t * .7 + f.w) * 1.5, s.cy + f.off.y + Math.sin(t * .9 + f.w * 2) * .6, s.cz + f.off.z + Math.cos(t * .6 + f.w) * 1.5);
+    tA.sub(f.p).multiplyScalar(1.4);
+    tB.subVectors(f.p, cam); const d = tB.length();
+    if (d < 7) tA.addScaledVector(tB.normalize(), (7 - d) * 6);
+    f.v.addScaledVector(tA, dt).multiplyScalar(Math.exp(-dt * 1.1));
+    const sp = f.v.length(); if (sp > 7) f.v.multiplyScalar(7 / sp);
+    f.p.addScaledVector(f.v, dt);
+    const gy = ground(f.p.x, f.p.z) + .8; if (f.p.y < gy) f.p.y = gy; if (f.p.y > -1.5) f.p.y = -1.5;
+    tmpO.position.copy(f.p); if (sp > .05) tmpO.lookAt(tA.copy(f.p).add(f.v));
+    tmpO.scale.setScalar(f.sc); tmpO.updateMatrix(); fishMesh.setMatrixAt(i, tmpO.matrix);
+  }
+  fishMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------- controles ---------- */
+const pos = new THREE.Vector3(0, ground(0, 0) + 6, 0), vel = new THREE.Vector3();
+let yaw = 0, pitch = -.05, started = false, turboT = false;
+const keys = {}, tb = { up: 0, down: 0, turbo: 0 }, joy = { x: 0, y: 0, id: null }, look = { id: null, x: 0, y: 0 };
+const overlay = document.getElementById('overlay'), goBtn = document.getElementById('go');
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyM') toggleMute(); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const turn = (dx, dy, k) => { yaw -= dx * k; pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * k)); };
+let mouseDrag = false;
+canvas.addEventListener('mousedown', () => { if (started && !isTouch && document.pointerLockElement !== canvas) { lockPointer(); mouseDrag = true; } });
+addEventListener('mouseup', () => mouseDrag = false);
+document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas || mouseDrag) turn(e.movementX, e.movementY, .0022); });
+function lockPointer() { try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) hadLock = true;
+  else if (hadLock && started && !isTouch) { hadLock = false; showOverlay('Continuar ▶'); }
+});
+// táctil: joystick + arrastre para mirar
+const joyEl = document.getElementById('joy'), knob = document.getElementById('knob');
+function joyMove(t) { const r = joyEl.getBoundingClientRect(); let x = (t.clientX - r.left - r.width / 2) / (r.width / 2), y = (t.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; }
+joyEl.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; joy.id = t.identifier; joyMove(t); }, { passive: false });
+for (const b of document.querySelectorAll('#tbtns button')) {
+  const k = b.dataset.k;
+  b.addEventListener('touchstart', e => { e.preventDefault(); if (k === 'turbo') { turboT = !turboT; b.classList.toggle('on', turboT); } else { tb[k] = 1; b.classList.add('on'); } }, { passive: false });
+  b.addEventListener('touchend', e => { e.preventDefault(); if (k !== 'turbo') { tb[k] = 0; b.classList.remove('on'); } }, { passive: false });
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; } }, { passive: false });
+addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) joyMove(t);
+    else if (t.identifier === look.id) { turn(t.clientX - look.x, t.clientY - look.y, .0045); look.x = t.clientX; look.y = t.clientY; }
+  }
+  e.preventDefault();
+}, { passive: false });
+const endT = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } if (t.identifier === look.id) look.id = null; } };
+addEventListener('touchend', endT); addEventListener('touchcancel', endT);
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+function showOverlay(label) { goBtn.textContent = label; overlay.classList.remove('hidden'); document.body.classList.remove('playing'); started = false; if (AC) AC.suspend(); }
+function begin() {
+  overlay.classList.add('hidden'); document.body.classList.add('playing'); started = true; startAudio();
+  if (!isTouch) lockPointer();
+}
+goBtn.addEventListener('click', begin);
+document.getElementById('help').addEventListener('click', () => { if (document.pointerLockElement) document.exitPointerLock(); showOverlay('Continuar ▶'); });
+
+/* ---------- sonido procedural (WebAudio) ---------- */
+let AC = null, master = null, swimG = null, swimF = null, muted = false, speedK = 0;
+const muteBtn = document.getElementById('mute');
+function toggleMute() { muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊'; if (master) master.gain.setTargetAtTime(muted ? 0 : .9, AC.currentTime, .08); }
+muteBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); if (!AC && !muted) startAudio(); });
+function noiseBuf(sec, brown) {
+  const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); let l = 0;
+  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { l = (l + .02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w; }
+  return b;
+}
+function startAudio() {
+  if (AC) { AC.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  AC = new C(); AC.resume();
+  master = AC.createGain(); master.gain.value = muted ? 0 : .9;
+  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  const rev = AC.createConvolver(), len = AC.sampleRate * 3.5 | 0, ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  rev.buffer = ir; const revG = AC.createGain(); revG.gain.value = .45; rev.connect(revG); revG.connect(master);
+  const brown = noiseBuf(4, true);
+  const s1 = AC.createBufferSource(); s1.buffer = brown; s1.loop = true;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
+  const ng = AC.createGain(); ng.gain.value = .32; s1.connect(lp); lp.connect(ng); ng.connect(master); ng.connect(rev);
+  const lfo = AC.createOscillator(); lfo.frequency.value = .085; const lg = AC.createGain(); lg.gain.value = .16; lfo.connect(lg); lg.connect(ng.gain); lfo.start();
+  const s2 = AC.createBufferSource(); s2.buffer = noiseBuf(3, false); s2.loop = true;
+  swimF = AC.createBiquadFilter(); swimF.type = 'bandpass'; swimF.frequency.value = 500; swimF.Q.value = .7;
+  swimG = AC.createGain(); swimG.gain.value = 0; s2.connect(swimF); swimF.connect(swimG); swimG.connect(master);
+  const df = AC.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 260; df.connect(master); df.connect(rev);
+  [[55, 'sine', .035], [55.35, 'sine', .03], [82.4, 'triangle', .018], [110.3, 'sine', .01]].forEach(([f, t, gv]) => { const o = AC.createOscillator(); o.type = t; o.frequency.value = f; const g = AC.createGain(); g.gain.value = gv; o.connect(g); g.connect(df); o.start(); });
+  s1.start(); s2.start();
+  const bubLoop = () => { if (AC.state === 'running') { const n = 1 + (Math.random() * (3 + speedK * 4)) | 0; for (let k = 0; k < n; k++) setTimeout(bubble, k * (40 + Math.random() * 90)); } setTimeout(bubLoop, (500 + Math.random() * 2600) / (1 + speedK * 2)); };
+  setTimeout(bubLoop, 800);
+  const whaleLoop = () => { if (AC.state === 'running') whale(); setTimeout(whaleLoop, 25000 + Math.random() * 30000); };
+  setTimeout(whaleLoop, 7000);
+  function bubble() {
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = 380 + Math.random() * 900;
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.6, t + .06 + Math.random() * .05);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .13);
+    let out = g; if (AC.createStereoPanner) { const pn = AC.createStereoPanner(); pn.pan.value = Math.random() * 1.6 - .8; g.connect(pn); out = pn; }
+    o.connect(g); out.connect(master); out.connect(rev); o.start(t); o.stop(t + .16);
+  }
+  function whale() {
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), v = AC.createOscillator(), vg = AC.createGain(), f = AC.createBiquadFilter();
+    const b = 120 + Math.random() * 60;
+    o.type = 'sine'; o.frequency.setValueAtTime(b, t); o.frequency.exponentialRampToValueAtTime(b * 1.6, t + 1.3); o.frequency.exponentialRampToValueAtTime(b * .7, t + 3.8);
+    v.frequency.value = 5; vg.gain.value = 3; v.connect(vg); vg.connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = 800;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.045, t + .8); g.gain.exponentialRampToValueAtTime(.0001, t + 4);
+    o.connect(f); f.connect(g); g.connect(rev); g.connect(master); o.start(t); v.start(t); o.stop(t + 4.1); v.stop(t + 4.1);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!AC) return; if (document.hidden) AC.suspend(); else if (started) AC.resume(); });
+
+/* ---------- tamaño y bucle principal ---------- */
+function sizes() {
+  const f = innerHeight * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  snowU.uSize.value = .07 * f; bubU.uSize.value = .14 * f;
+}
+function onResize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sizes(); }
+addEventListener('resize', onResize); sizes();
+if (P.has('play')) { overlay.classList.add('hidden'); document.body.classList.add('playing'); started = true; }
+
+const depthEl = document.getElementById('depth');
+const fogA = new THREE.Color(.06, .33, .41), fogB = new THREE.Color(.01, .06, .12), fwd = new THREE.Vector3(), right = new THREE.Vector3(), acc = new THREE.Vector3();
+const clock = new THREE.Clock(); let time = 0, frames = 0, fpsT = 0, lastDepth = -1;
+const adaptive = !P.has('fixed');
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05); time += dt;
+  U.uTime.value = time;
+  // movimiento
+  fwd.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  let ix = 0, iz = 0, iy = 0, boost = false;
+  if (started) {
+    ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+    iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
+    iy = (keys.Space || keys.KeyE ? 1 : 0) - (keys.KeyC || keys.ControlLeft || keys.KeyQ ? 1 : 0) + tb.up - tb.down;
+    boost = keys.ShiftLeft || keys.ShiftRight || turboT;
+  } else if (!P.has('play')) { yaw += dt * .04; iz = .25; }
+  acc.set(0, 0, 0).addScaledVector(fwd, iz).addScaledVector(right, ix); acc.y += iy;
+  if (acc.lengthSq() > 1) acc.normalize();
+  acc.multiplyScalar(boost ? 10 : 3.6);
+  vel.lerp(acc, 1 - Math.exp(-dt * 2.4));
+  pos.addScaledVector(vel, dt);
+  const lim = 250; pos.x = Math.max(-lim, Math.min(lim, pos.x)); pos.z = Math.max(-lim, Math.min(lim, pos.z));
+  const gy = ground(pos.x, pos.z) + 1.6; if (pos.y < gy) { pos.y = gy; vel.y = Math.max(vel.y, 0); }
+  if (pos.y > -1.2) { pos.y = -1.2; vel.y = Math.min(vel.y, 0); }
+  camera.position.set(pos.x, pos.y + Math.sin(time * .8) * .08, pos.z);
+  camera.rotation.set(pitch, yaw, Math.sin(time * .5) * .012 - ix * .02, 'YXZ');
+  // ambiente según profundidad
+  const k = Math.min(1, Math.max(0, -pos.y / 70));
+  U.uFog.value.copy(fogA).lerp(fogB, k); U.uFogD.value = .016 + .016 * k;
+  renderer.setClearColor(U.uFog.value);
+  surface.position.set(pos.x, 0, pos.z);
+  for (let i = 0; i < RAYS; i++) {
+    const b = rayBase[i];
+    const x = pos.x + ((b[0] - pos.x) % RCELL + RCELL * 1.5) % RCELL - RCELL / 2, z = pos.z + ((b[1] - pos.z) % RCELL + RCELL * 1.5) % RCELL - RCELL / 2;
+    tmpO.position.set(x, 0, z); tmpO.rotation.set(0, Math.atan2(pos.x - x, pos.z - z), b[4], 'YXZ'); tmpO.scale.set(b[2], b[3], 1); tmpO.updateMatrix(); rays.setMatrixAt(i, tmpO.matrix);
+  }
+  rays.instanceMatrix.needsUpdate = true;
+  updateFish(time, dt, pos);
+  const d = Math.round(-pos.y); if (d !== lastDepth) { depthEl.textContent = `Profundidad ${d} m`; lastDepth = d; }
+  if (AC && swimG) { speedK = Math.min(1, vel.length() / 10); swimG.gain.setTargetAtTime(speedK * .12, AC.currentTime, .1); swimF.frequency.setTargetAtTime(400 + speedK * 900, AC.currentTime, .1); }
+  renderer.render(scene, camera);
+  // resolución adaptable
+  frames++; fpsT += dt;
+  if (fpsT > 2) { const fps = frames / fpsT; frames = 0; fpsT = 0; if (adaptive && fps < 42 && PR > .6) { PR = Math.max(.6, PR * .85); renderer.setPixelRatio(PR); sizes(); } window.__fps = fps; }
+  window.__frames = (window.__frames || 0) + 1;
+});
+</script>
+</body>
+</html>
