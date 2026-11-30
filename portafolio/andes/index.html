@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#1b2a44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Andes del Perú — Exel</title>
+<meta name="description" content="Vuela como un cóndor sobre los Andes peruanos: nevados, andenes, ruinas incas, mar de nubes y quena procedural. Un solo archivo HTML hecho 100% con código.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2a44;color:#fff8ee;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+#mist{position:fixed;inset:0;background:radial-gradient(ellipse at center,#eef1f5 0%,#dfe5ee 100%);opacity:0;pointer-events:none;z-index:2}
+#hud{position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 6px #000a;z-index:4}
+#title{font-weight:700;font-size:16px;letter-spacing:.3px}
+#title span{font-weight:400;opacity:.8}
+#alt{font-size:12px;opacity:.8;margin-top:3px;font-variant-numeric:tabular-nums}
+#btns{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;z-index:12}
+#btns button{width:40px;height:40px;border-radius:50%;border:1px solid #fff3;background:#0006;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:17px;padding:0}
+#btns button.off{opacity:.45}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0000 0%,#0009 100%);z-index:10;padding:20px;box-sizing:border-box}
+#overlay.hidden{display:none}
+.card{max-width:440px;background:#24203ad0;border:1px solid #ffd79a40;border-radius:18px;padding:22px 22px 18px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 40px #0009;text-align:center}
+.card h1{margin:0 0 6px;font-size:26px;line-height:1.15}
+.card h1 small{font-weight:400;opacity:.75;font-size:18px}
+.sub{margin:0 0 14px;opacity:.85;font-size:14px;line-height:1.4}
+.card ul{list-style:none;padding:0;margin:0 0 16px;font-size:14px;line-height:1.8;text-align:left;display:inline-block}
+kbd{display:inline-block;min-width:16px;padding:0 5px;border:1px solid #fff5;border-bottom-width:2px;border-radius:5px;font:600 12px/18px system-ui,sans-serif;text-align:center;background:#fff1}
+.is-touch .desk,.is-desk .touch{display:none!important}
+#go{background:linear-gradient(135deg,#ffc35a,#ff7a45);border:0;border-radius:999px;padding:12px 30px;font-size:17px;font-weight:700;color:#2a1200;box-shadow:0 4px 22px #ff9a4a66}
+.note{font-size:11.5px;opacity:.6;margin:12px 0 0;line-height:1.4}
+#touchui{display:none}
+.is-touch.playing #touchui{display:block}
+#joy{position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff3a;z-index:6}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#ffffff55;box-shadow:0 0 14px #ffd08a88}
+#joy small{position:absolute;left:0;right:0;top:-20px;text-align:center;font-size:11px;opacity:.7}
+#tbtns{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,58px);gap:10px;z-index:6}
+#tbtns button{height:58px;border-radius:50%;border:1px solid #fff4;background:#ffffff1c;font-size:20px;padding:0}
+#tbtns button.on{background:#ffb55a80}
+#tbtns [data-k=turbo]{grid-column:span 2;border-radius:29px;font-size:15px;font-weight:600}
+#err{position:fixed;inset:auto 12px 12px 12px;background:#400c;color:#fff;padding:10px;border-radius:10px;font-size:13px;display:none;z-index:20}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="mist"></div>
+<div id="hud"><div id="title">Andes del Perú <span>— Exel</span></div><div id="alt">Altitud — m</div></div>
+<div id="btns"><button id="music" aria-label="Música de quena" title="Quena">🎵</button><button id="mute" aria-label="Silenciar sonido" title="Sonido">🔊</button><button id="help" aria-label="Ayuda" title="Ayuda">?</button></div>
+<div id="overlay"><div class="card">
+  <h1>Andes del Perú <small>— Exel</small></h1>
+  <p class="sub">Vuela como un cóndor sobre nevados, andenes, ruinas incas y un mar de nubes. Todo hecho 100&nbsp;% con código: sin imágenes ni sonidos grabados.</p>
+  <ul class="desk">
+    <li><kbd>W</kbd><kbd>S</kbd> acelerar / frenar · <kbd>A</kbd><kbd>D</kbd> girar</li>
+    <li>Ratón para dirigir el vuelo · <kbd>Shift</kbd> turbo</li>
+    <li><kbd>Espacio</kbd> subir · <kbd>C</kbd> bajar</li>
+    <li><kbd>M</kbd> sonido · <kbd>N</kbd> quena · <kbd>Esc</kbd> pausa</li>
+  </ul>
+  <ul class="touch">
+    <li>🕹️ Joystick izquierdo: girar y acelerar</li>
+    <li>👆 Arrastra en la pantalla: dirigir el vuelo</li>
+    <li>▲ ▼ subir / bajar · ⚡ turbo</li>
+  </ul><br>
+  <button id="go">Volar 🦅</button>
+  <p class="note">El sonido empieza al tocar. En iPhone, quita el modo silencio.</p>
+</div></div>
+<div id="touchui">
+  <div id="joy"><small>volar</small><div id="knob"></div></div>
+  <div id="tbtns"><button data-k="up" aria-label="Subir">▲</button><button data-k="down" aria-label="Bajar">▼</button><button data-k="turbo" aria-label="Turbo">⚡ Turbo</button></div>
+</div>
+<div id="err"></div>
+<script>
+window.addEventListener('error',function(e){if(window.__andesOK)return;var m=e.message||'';if(/^Script error\.?$/i.test(m))return;var d=document.getElementById('err');d.style.display='block';d.textContent='No se pudieron iniciar los Andes: '+(m||e);});
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* ---------- configuración y calidad adaptable ---------- */
+THREE.ColorManagement.enabled = false;
+const P = new URLSearchParams(location.search);
+const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+document.body.classList.add(isTouch ? 'is-touch' : 'is-desk');
+const cores = navigator.hardwareConcurrency || 4;
+const DPR = window.devicePixelRatio || 1;
+let Q = isTouch ? (cores >= 6 ? 0.6 : 0.42) : (cores >= 8 ? 1 : 0.75);
+if (DPR >= 3) Q *= 0.9;
+if (P.has('q')) Q = Math.max(0.2, Math.min(1.5, +P.get('q')));
+const MAXPR = Math.min(DPR, isTouch ? 1.5 : 1.75);
+let PR = MAXPR;
+
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch && DPR < 2, powerPreference: 'high-performance' });
+} catch (e) { throw new Error('Tu navegador no soporta WebGL.'); }
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(PR);
+renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 1, 14000);
+const SUN = new THREE.Vector3(-.15, .2, -.97).normalize();
+const FOGD = .0002, FOGC = new THREE.Color(.74, .69, .66);
+scene.fog = new THREE.FogExp2(FOGC, FOGD * 1.4);
+
+/* ---------- ruido y relieve (CPU) ---------- */
+function hash2(x, y) { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, o = 5) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); n += a; a *= .5; f *= 2.03; } return s / n; }
+function ridge(x, y) { let s = 0, a = .5, f = 1, w = 1, n = 0; for (let i = 0; i < 6; i++) { let r = 1 - Math.abs(vnoise(x * f + i * 7.1, y * f) * 2 - 1); r *= r; r *= w; w = Math.min(1, r * 1.8); s += r * a; n += a; a *= .5; f *= 2.05; } return s / n; }
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const WL = 20, ALT0 = 2400;
+const rx = z => 420 * Math.sin(z * .00085 + .6) + 160 * Math.sin(z * .0021 + 2.1);
+const PEAKS = [[1400, -2200, 2000, 560], [-1800, -900, 1500, 480], [-1000, 2300, 1700, 500], [2200, 1100, 1300, 430], [-2400, 1500, 1200, 400], [700, 2700, 1100, 380]];
+const LZ = -1350, LX = rx(LZ) + 230, LR = 330;
+function base(x, z) {
+  const dv = Math.abs(x - rx(z));
+  let m = 120 + Math.pow(ridge(x * .00042 + 7.3, z * .00042 - 2.1), 1.5) * 1750 + fbm(x * .0025, z * .0025, 3) * 90;
+  for (const p of PEAKS) { const dx = x - p[0], dz = z - p[1]; m += p[2] * Math.exp(-(dx * dx + dz * dz) / (p[3] * p[3])); }
+  const v = ss(140, 2100, dv);
+  let h = 40 + fbm(x * .01, z * .01, 2) * 18;
+  h += (m - h) * Math.pow(v, 1.25);
+  h -= 34 * Math.exp(-(dv * dv) / 1600);
+  const ld = Math.hypot(x - LX, z - LZ), lk = 1 - ss(LR * .7, LR * 1.35, ld);
+  h += (4 + ld * .01 - h) * lk;
+  const e = Math.max(Math.abs(x), Math.abs(z)); h += Math.max(0, e - 3000) * .9;
+  return h;
+}
+// pueblo / ruinas en un espolón sobre el río
+const VZ = 380; let VX = rx(VZ) + 200;
+for (let d = 200; d < 1800; d += 10) { VX = rx(VZ) + d; if (base(VX, VZ) > 400) break; }
+const HV = base(VX, VZ) + 6;
+const HPX = VX - 330, HPZ = VZ - 270;   // pico tipo Huayna Picchu
+function full(x, z) {
+  let h = base(x, z);
+  const hx = x - HPX, hz = z - HPZ; h += 330 * Math.exp(-(hx * hx + hz * hz) / 5600);
+  const r = Math.hypot(x - VX, z - VZ);
+  if (r < 320) {
+    const t = (1 - ss(215, 300, r)) * ss(HV + 25, HV - 5, h);
+    const st = 11, q = h / st, fq = Math.floor(q), qh = (fq + ss(.84, 1, q - fq)) * st;
+    h += (qh - h) * t;
+    const k = 1 - ss(100, 185, r); h += (HV - h) * k;
+  }
+  return h;
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(20261130);
+
+/* ---------- GLSL compartido: cielo, niebla ---------- */
+const U = { uTime: { value: 0 }, uSun: { value: SUN }, uFogD: { value: FOGD } };
+const COMMON = `
+uniform float uTime; uniform vec3 uSun; uniform float uFogD;
+float hn(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hn(i),hn(i+vec2(1.,0.)),f.x),mix(hn(i+vec2(0.,1.)),hn(i+vec2(1.,1.)),f.x),f.y);}
+vec3 sky(vec3 d){
+  float s=max(dot(d,uSun),0.);float h=1.-clamp(d.y,0.,1.);
+  vec3 c=mix(vec3(.12,.27,.58),vec3(.82,.73,.66),pow(h,5.));
+  c=mix(c,vec3(1.,.64,.36),pow(s,5.)*pow(h,4.)*.85);
+  c+=vec3(1.,.72,.42)*pow(s,60.)*.6+vec3(1.,.8,.55)*pow(s,8.)*.14;
+  if(d.y<0.)c=mix(c,vec3(.58,.56,.58),clamp(-d.y*3.,0.,1.)*.6);
+  return c;
+}
+vec3 fogMix(vec3 c,vec3 wp){
+  vec3 v=wp-cameraPosition;float d=length(v);
+  float k=uFogD*(1.+2.2*exp(-max(wp.y,0.)/380.));
+  float f=1.-exp(-d*d*k*k);
+  vec3 dir=v/max(d,1e-3);
+  vec3 fc=sky(normalize(vec3(dir.x,max(dir.y,0.)*.35+.03,dir.z)));
+  return mix(c,fc,clamp(f,0.,1.));
+}`;
+const mat = (vs, fs, extra = {}) => new THREE.ShaderMaterial({ ...extra, vertexShader: 'uniform float uTime; uniform vec3 uSun;\n' + vs, fragmentShader: COMMON + fs, uniforms: Object.assign({}, U, extra.uniforms || {}) });
+
+/* ---------- cielo con sol del amanecer ---------- */
+const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), mat(
+`varying vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec3 vP;void main(){vec3 d=normalize(vP-cameraPosition);vec3 c=sky(d);
+  float s=dot(d,uSun);c+=vec3(1.6,1.3,.95)*smoothstep(.99955,.99985,s);
+  float cl=vn(d.xz/(d.y+.25)*3.+uTime*.01)*vn(d.xz/(d.y+.25)*7.);c=mix(c,vec3(1.,.86,.76),smoothstep(.25,.6,cl)*smoothstep(.02,.25,d.y)*.35);
+  gl_FragColor=vec4(min(c,vec3(1.)),1.);}`, { side: THREE.BackSide, depthWrite: false, depthTest: false }));
+skyMesh.renderOrder = -10; scene.add(skyMesh);
+
+/* ---------- montañas (terreno con malla no uniforme) ---------- */
+const TERR_VS = `varying vec3 vP;varying vec3 vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const TERR_FS = `varying vec3 vP;varying vec3 vN;
+void main(){
+  vec3 n=normalize(vN);float slope=1.-n.y;float y=vP.y;
+  float nz=vn(vP.xz*.015)*.6+vn(vP.xz*.07)*.3+vn(vP.xz*.3)*.1;
+  vec3 grass=mix(vec3(.19,.36,.11),vec3(.55,.48,.25),smoothstep(500.,1500.,y+nz*300.));
+  grass*=.82+.36*nz;
+  vec3 rk=mix(vec3(.42,.37,.32),vec3(.23,.21,.2),vn(vP.xz*.05+y*.02));
+  rk*=.9+.2*vn(vec2(y*.08,(vP.x+vP.z)*.004));
+  float ra=smoothstep(.3,.52,slope+(nz-.5)*.2+smoothstep(1500.,2100.,y)*.25);
+  #ifdef PATCH
+  rk=mix(rk,vec3(.5,.47,.42)*(.8+.3*vn(vP.xz*.8)),(1.-smoothstep(260.,320.,length(vP.xz-uV)))*smoothstep(uHV+30.,uHV+8.,y));
+  #endif
+  vec3 c=mix(grass,rk,ra);
+  c=mix(c,vec3(.46,.4,.3),smoothstep(31.,22.,y));
+  float sl=1850.+nz*380.-slope*700.;float sn=smoothstep(sl,sl+120.,y);
+  c=mix(c,vec3(.96,.97,1.),sn);
+  float dif=max(dot(n,uSun),0.);
+  c*=vec3(1.35,1.,.72)*dif+vec3(.36,.42,.55)*(.55+.45*n.y);
+  c+=sn*vec3(.2,.12,.05)*pow(dif,3.);
+  gl_FragColor=vec4(fogMix(c,vP),1.);
+}`;
+const terrMat = mat(TERR_VS, TERR_FS);
+const PH = 330; // medio lado del parche detallado de andenes
+const TH = 4600, SEG = Math.round(170 + 110 * Math.min(1, Q));
+{
+  const N = SEG + 1, pos = new Float32Array(N * N * 3), idx = [];
+  const warp = u => TH * (.5 * u + .5 * u * u * u);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = warp(i / SEG * 2 - 1), z = warp(j / SEG * 2 - 1), o = (j * N + i) * 3;
+    let h = full(x, z);
+    const cb = Math.max(Math.abs(x - VX), Math.abs(z - VZ));
+    if (cb < PH + 30) h -= 2 + 16 * (1 - ss(PH - 45, PH - 5, cb));
+    pos[o] = x; pos[o + 1] = h; pos[o + 2] = z;
+  }
+  const inside = k => Math.max(Math.abs(pos[k * 3] - VX), Math.abs(pos[k * 3 + 2] - VZ)) < PH - 4;
+  for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
+    const a = j * N + i, b = a + 1, c = a + N, d = c + 1;
+    if (inside(a) && inside(b) && inside(c) && inside(d)) continue;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, terrMat); m.frustumCulled = false; scene.add(m);
+}
+// parche de alta resolución con los andenes y la explanada
+{
+  const S = Math.round(130 + 70 * Math.min(1, Q));
+  const g = new THREE.PlaneGeometry(PH * 2, PH * 2, S, S); g.rotateX(-Math.PI / 2); g.translate(VX, 0, VZ);
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, full(p.getX(i), p.getZ(i)));
+  g.computeVertexNormals();
+  const pm = mat(TERR_VS, '\n#define PATCH\nuniform vec2 uV;uniform float uHV;\n' + TERR_FS, { uniforms: { uV: { value: new THREE.Vector2(VX, VZ) }, uHV: { value: HV } }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  scene.add(new THREE.Mesh(g, pm));
+}
+
+/* ---------- río y laguna que reflejan el cielo ---------- */
+{
+  const g = new THREE.PlaneGeometry(TH * 2, TH * 2); g.rotateX(-Math.PI / 2); g.translate(0, WL, 0);
+  scene.add(new THREE.Mesh(g, mat(`varying vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec3 vP;void main(){vec3 v=normalize(vP-cameraPosition);vec2 p=vP.xz;float t=uTime;
+  vec3 n=normalize(vec3(sin(p.x*.08+t*1.1)*.03+sin(p.x*.23-p.y*.17+t*1.7)*.02,1.,cos(p.y*.09-t*.9)*.03+sin(p.y*.31+p.x*.11+t*1.3)*.02));
+  vec3 r=reflect(v,n);r.y=abs(r.y);
+  float fr=.04+.96*pow(1.-max(dot(-v,n),0.),5.);
+  vec3 c=mix(vec3(.04,.12,.14),sky(r),clamp(fr+.3,0.,1.));
+  c+=vec3(1.,.8,.5)*pow(max(dot(r,uSun),0.),300.)*2.;
+  gl_FragColor=vec4(fogMix(c,vP),1.);}`)));
+}
+
+/* ---------- utilidades de geometría ---------- */
+const M4 = (x, y, z, ax = 0, ay = 0, az = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(ax, ay, az)), new THREE.Vector3(sx, sy, sz));
+function merge(parts) {
+  const pos = [], nor = [], col = [];
+  for (const [g0, c, m] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(m);
+    const p = g.attributes.position.array, n = g.attributes.normal.array;
+    for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
+    for (let i = 0; i < p.length / 3; i++) col.push(c[0], c[1], c[2]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+scene.add(new THREE.HemisphereLight(0x9fb4e0, 0x5a4a32, 1.9));
+const sunL = new THREE.DirectionalLight(0xffd9a8, 3.2); sunL.position.copy(SUN); scene.add(sunL);
+
+/* ---------- ruinas incas y pueblito de piedra ---------- */
+{
+  const wallG = BOX.clone().translate(0, .5, 0); const wp = wallG.attributes.position;
+  for (let i = 0; i < wp.count; i++) if (wp.getY(i) > .9) { wp.setX(i, wp.getX(i) * .86); wp.setZ(i, wp.getZ(i) * .86); }
+  wallG.computeVertexNormals();
+  const roofG = new THREE.ConeGeometry(.75, 1, 4, 1).rotateY(Math.PI / 4).translate(0, .5, 0);
+  const B = [], RF = [], ax = Math.atan2(VX - HPX, VZ - HPZ);
+  const ca = Math.cos(ax), sa = Math.sin(ax);
+  for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) {
+    const lx = gx * 21 + (R() - .5) * 5, lz = gz * 19 + (R() - .5) * 5, r = Math.hypot(lx, lz);
+    if (r < 34 || r > 96 || R() < .2) continue;
+    const x = VX + lx * ca + lz * sa, z = VZ - lx * sa + lz * ca;
+    const w = 9 + R() * 7, d = 6 + R() * 5, h = 3 + R() * 2.5, roof = R() < .4;
+    B.push([x, HV - .5, z, ax, w, h + .5, d, .5 + R() * .12]);
+    if (roof) RF.push([x, HV + h, z, ax, w * 1.12, 3.2 + R(), d * 1.12, 0]);
+  }
+  B.push([VX + 22 * sa, HV - .5, VZ + 22 * ca, ax, 12, 7, 12, .58]); // templo principal
+  for (let i = 0; i < 20; i++) {    // pueblito en el valle
+    const z = -380 - i * 34 + (R() - .5) * 18, x = rx(z) + 70 + R() * 110, y = full(x, z);
+    if (y > 70) continue;
+    const w = 6 + R() * 4, d = 5 + R() * 3, a = R() * 6.28;
+    B.push([x, y - .5, z, a, w, 3.6, d, .62 + R() * .1, 1]);
+    RF.push([x, y + 3.1, z, a, w * 1.15, 2.6, d * 1.15, R() < .5 ? 1 : 0]);
+  }
+  const mk = (geo, arr, colorF) => {
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), arr.length), c = new THREE.Color();
+    arr.forEach((b, i) => { im.setMatrixAt(i, M4(b[0], b[1], b[2], 0, b[3], 0, b[4], b[5], b[6])); colorF(c, b); im.setColorAt(i, c); });
+    scene.add(im);
+  };
+  mk(wallG, B, (c, b) => b[8] ? c.setRGB(b[7] * 1.25, b[7] * 1.0, b[7] * .78) : c.setRGB(b[7], b[7] * .97, b[7] * .9));
+  mk(roofG, RF, (c, b) => b[7] ? c.setRGB(.55, .22, .12) : c.setRGB(.58, .46, .24));
+}
+
+/* ---------- llamas pastando ---------- */
+const llamaList = [];
+const llamas = (() => {
+  const g = merge([
+    [BOX, [1, 1, 1], M4(0, 1.05, 0, 0, 0, 0, .55, .5, 1.25)], [BOX, [1, 1, 1], M4(0, 1.6, -.58, -.15, 0, 0, .24, .85, .26)],
+    [BOX, [1, 1, 1], M4(0, 2.02, -.78, 0, 0, 0, .24, .26, .46)], [BOX, [.2, .15, .12], M4(0, 1.98, -1.02, 0, 0, 0, .16, .14, .06)],
+    [BOX, [1, 1, 1], M4(.08, 2.24, -.66, 0, 0, .2, .05, .2, .06)], [BOX, [1, 1, 1], M4(-.08, 2.24, -.66, 0, 0, -.2, .05, .2, .06)],
+    [BOX, [1, 1, 1], M4(0, 1.15, .66, .5, 0, 0, .14, .3, .14)],
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [BOX, [.9, .9, .9], M4(a * .18, .42, b * .45, 0, 0, 0, .13, .84, .13)])]);
+  const n = 20, im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), n), c = new THREE.Color();
+  const cols = [[.95, .93, .88], [.55, .36, .2], [.85, .74, .55], [.3, .2, .14], [.95, .93, .88]];
+  for (let i = 0; i < n; i++) {
+    let x, z;
+    if (i < 11) { const a = R() * 6.28, r = R() * 26; x = VX + Math.cos(a) * r; z = VZ + Math.sin(a) * r; }
+    else { z = -420 - R() * 400; x = rx(z) + 60 + R() * 140; }
+    llamaList.push({ x, z, y: full(x, z), a: R() * 6.28, ph: R() * 6.28 });
+    const k = cols[(R() * cols.length) | 0]; im.setColorAt(i, c.setRGB(k[0], k[1], k[2]));
+  }
+  scene.add(im); return im;
+})();
+const tmpO = new THREE.Object3D();
+function updateLlamas(t) {
+  llamaList.forEach((l, i) => { tmpO.position.set(l.x, l.y - .1, l.z); tmpO.rotation.set(0, l.a + Math.sin(t * .15 + l.ph) * .6, 0); tmpO.scale.setScalar(1.15); tmpO.updateMatrix(); llamas.setMatrixAt(i, tmpO.matrix); });
+  llamas.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------- cóndores planeando en térmicas ---------- */
+const condors = [];
+{
+  const BL = [.05, .05, .06], WH = [.92, .92, .9], cmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const bodyG = merge([
+    [new THREE.CylinderGeometry(.2, .1, 1.3, 7).rotateX(Math.PI / 2), BL, M4(0, 0, 0)],
+    [new THREE.SphereGeometry(.2, 8, 6), WH, M4(0, .02, -.6, 0, 0, 0, 1.15, .9, .8)],
+    [new THREE.SphereGeometry(.11, 7, 5), [.62, .38, .34], M4(0, .06, -.82, 0, 0, 0, 1, 1, 1.4)],
+    [BOX, [.75, .7, .6], M4(0, .03, -.98, 0, 0, 0, .05, .05, .12)],
+    [BOX, BL, M4(0, 0, .8, 0, 0, 0, .5, .03, .4)]]);
+  const inner = s => merge([[BOX, BL, M4(s * .65, 0, .02, 0, 0, 0, 1.3, .04, .72)], [BOX, WH, M4(s * .62, .015, .2, 0, 0, 0, 1.05, .04, .3)]]);
+  const outer = s => merge([[BOX, BL, M4(s * .42, 0, .04, 0, s * .12, 0, .85, .03, .5)],
+    ...[0, 1, 2, 3, 4].map(k => [BOX, BL, M4(s * 1.06, 0, -.16 + k * .09, 0, s * (k - 2) * -.14, s * k * .03, .55, .02, .075)])]);
+  const G = { iL: inner(-1), iR: inner(1), oL: outer(-1), oR: outer(1) };
+  const sd = Math.hypot(760, 330), th = [[VX - 760 + 760 / sd * 250, VZ + 330 - 330 / sd * 250, HV + 270], [VX + 350, VZ + 250, HV + 260], [VX - 650, VZ + 600, HV + 40], [1300, -1700, 1900], [-1600, -700, 1500]];
+  const NC = Math.round(6 + 3 * Math.min(1, Q));
+  for (let i = 0; i < NC; i++) {
+    const g = new THREE.Group(); g.add(new THREE.Mesh(bodyG, cmat));
+    const wings = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s * .15, .04, 0); const o = new THREE.Group(); o.position.x = s * 1.3; p.add(new THREE.Mesh(s < 0 ? G.iL : G.iR, cmat)); o.add(new THREE.Mesh(s < 0 ? G.oL : G.oR, cmat)); p.add(o); g.add(p); return { p, o, s }; });
+    const t = th[i % th.length];
+    g.scale.setScalar(2.3); scene.add(g);
+    condors.push({ g, wings, c: t, r: i ? 50 + R() * 90 : 45, w: (R() < .5 ? -1 : 1) * (.11 + R() * .06), ph: R() * 6.28, dy: (R() - .3) * 70, fl: 0, next: 3 + R() * 10 });
+  }
+}
+function updateCondors(t, dt) {
+  for (const c of condors) {
+    const a = c.ph + t * c.w, x = c.c[0] + Math.cos(a) * c.r, z = c.c[1] + Math.sin(a) * c.r;
+    const y = Math.max(full(x, z) + 25, c.c[2] + c.dy + Math.sin(t * .07 + c.ph) * 30);
+    const vx = -Math.sin(a) * c.w, vz = Math.cos(a) * c.w;
+    c.g.position.set(x, y, z);
+    c.g.rotation.set(Math.sin(t * .3 + c.ph) * .05, Math.atan2(-vx, -vz), Math.sign(c.w) * .42, 'YXZ');
+    c.next -= dt; if (c.next < 0) { c.fl = 2.2; c.next = 9 + Math.random() * 14; }
+    let f = 0; if (c.fl > 0) { c.fl -= dt; f = Math.sin(c.fl * 7) * .5 * Math.min(1, c.fl); }
+    for (const w of c.wings) { w.p.rotation.z = w.s * (.1 + f); w.o.rotation.z = w.s * (.06 + Math.sin(c.fl * 7 - .8) * (c.fl > 0 ? .35 : 0) + Math.sin(t * 1.3 + c.ph) * .02); }
+  }
+}
+
+/* ---------- nubes que se pueden atravesar + mar de nubes ---------- */
+const puffs = [];
+{
+  const nSea = Math.round(320 * Math.max(.5, Math.min(1, Q))), nCl = Math.round(26 * Math.max(.55, Math.min(1, Q)));
+  for (let k = 0, tries = 0; k < nSea && tries < 40000; tries++) {
+    const x = (R() * 2 - 1) * 2800, z = (R() * 2 - 1) * 2800;
+    if (base(x, z) > 240 || Math.hypot(x - VX, z - VZ) < 380) continue;
+    puffs.push([x, 150 + R() * 60, z, 170 + R() * 160, 55 + R() * 45, .55 + R() * .35, R()]); k++;
+  }
+  const cl = [[VX - 120, HV + 260, VZ - 520]];
+  for (let i = 1; i < nCl; i++) cl.push([(R() * 2 - 1) * 2600, 1300 + R() * 1000, (R() * 2 - 1) * 2600]);
+  for (const c of cl) for (let j = 0; j < 14; j++) {
+    const u = R() * 2 - 1, up = R();
+    puffs.push([c[0] + (R() * 2 - 1) * 140, c[1] + up * 70 - 20, c[2] + (R() * 2 - 1) * 110, (130 - up * 60) * (.7 + R() * .5), (95 - up * 40) * (.7 + R() * .5), .6 + R() * .35, R()]);
+  }
+}
+const NP = puffs.length;
+const cloudGeo = new THREE.InstancedBufferGeometry(); cloudGeo.index = new THREE.PlaneGeometry(1, 1).index; cloudGeo.setAttribute('position', new THREE.PlaneGeometry(1, 1).attributes.position);
+const aC = new THREE.InstancedBufferAttribute(new Float32Array(NP * 3), 3), aS = new THREE.InstancedBufferAttribute(new Float32Array(NP * 4), 4);
+aC.setUsage(THREE.DynamicDrawUsage); aS.setUsage(THREE.DynamicDrawUsage);
+cloudGeo.setAttribute('aC', aC); cloudGeo.setAttribute('aS', aS); cloudGeo.instanceCount = NP;
+const clouds = new THREE.Mesh(cloudGeo, mat(
+`attribute vec3 aC;attribute vec4 aS;varying vec2 vUv;varying float vA;varying vec3 vW;varying float vSd;varying vec2 vSun;
+void main(){vec4 mv=viewMatrix*vec4(aC,1.);mv.xy+=position.xy*aS.xy;vUv=position.xy*2.;
+  float d=length(aC-cameraPosition);vA=aS.z*smoothstep(aS.x*.2,aS.x*.9,d);vW=aC;vSd=aS.w;
+  vSun=normalize((viewMatrix*vec4(uSun,0.)).xy+vec2(1e-4));gl_Position=projectionMatrix*mv;}`,
+`varying vec2 vUv;varying float vA;varying vec3 vW;varying float vSd;varying vec2 vSun;
+void main(){float r=length(vUv);float nn=vn(vUv*2.5+vSd*37.)*.6+vn(vUv*6.-vSd*21.)*.4;
+  float a=smoothstep(1.,.3,r+(nn-.5)*.6)*vA;if(a<.01)discard;
+  float l=.66+.3*vUv.y+.22*dot(vUv,vSun)+(nn-.5)*.3;
+  vec3 c=mix(vec3(.5,.53,.66),vec3(1.12,1.,.88),clamp(l,0.,1.));
+  gl_FragColor=vec4(fogMix(c,vW),a*.92);}`, { transparent: true, depthWrite: false }));
+clouds.frustumCulled = false; clouds.renderOrder = 5; scene.add(clouds);
+const order = puffs.map((_, i) => i), pd = new Float32Array(NP);
+function sortClouds(cam) {
+  for (let i = 0; i < NP; i++) { const p = puffs[i]; pd[i] = (p[0] - cam.x) ** 2 + (p[1] - cam.y) ** 2 + (p[2] - cam.z) ** 2; }
+  order.sort((a, b) => pd[b] - pd[a]);
+  for (let k = 0; k < NP; k++) { const p = puffs[order[k]]; aC.setXYZ(k, p[0], p[1], p[2]); aS.setXYZW(k, p[3], p[4], p[5], p[6]); }
+  aC.needsUpdate = aS.needsUpdate = true;
+}
+function mistAt(c) {
+  let m = 0;
+  for (let i = 0; i < NP; i++) { const p = puffs[i], dx = (c.x - p[0]) / (p[3] * .42), dy = (c.y - p[1]) / (p[4] * .42), dz = (c.z - p[2]) / (p[3] * .42), d = dx * dx + dy * dy + dz * dz; if (d < 1) m += (1 - d) * p[5]; }
+  return Math.min(.85, m * 1.1);
+}
+
+/* ---------- controles ---------- */
+const pos = new THREE.Vector3(VX - 760, HV + 320, VZ + 330), vel = new THREE.Vector3();
+let yaw = Math.atan2(-(VX - pos.x), -(VZ - pos.z)) + .22, pitch = -.2, roll = 0, speed = 16, started = false, turboT = false;
+{ const sy = yaw + .5; SUN.set(-Math.sin(sy), .15, -Math.cos(sy)).normalize(); sunL.position.copy(SUN); }
+const keys = {}, tb = { up: 0, down: 0, turbo: 0 }, joy = { x: 0, y: 0, id: null }, look = { id: null, x: 0, y: 0 };
+const overlay = document.getElementById('overlay'), goBtn = document.getElementById('go');
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyM') toggleMute(); if (e.code === 'KeyN') toggleMusic(); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const turn = (dx, dy, k) => { yaw -= dx * k; pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * k)); };
+let mouseDrag = false;
+canvas.addEventListener('mousedown', () => { if (started && !isTouch && document.pointerLockElement !== canvas) { lockPointer(); mouseDrag = true; } });
+addEventListener('mouseup', () => mouseDrag = false);
+document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas || mouseDrag) turn(e.movementX, e.movementY, .0022); });
+function lockPointer() { try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) hadLock = true;
+  else if (hadLock && started && !isTouch) { hadLock = false; showOverlay('Continuar ▶'); }
+});
+const joyEl = document.getElementById('joy'), knob = document.getElementById('knob');
+function joyMove(t) { const r = joyEl.getBoundingClientRect(); let x = (t.clientX - r.left - r.width / 2) / (r.width / 2), y = (t.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; }
+joyEl.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; joy.id = t.identifier; joyMove(t); }, { passive: false });
+for (const b of document.querySelectorAll('#tbtns button')) {
+  const k = b.dataset.k;
+  b.addEventListener('touchstart', e => { e.preventDefault(); if (k === 'turbo') { turboT = !turboT; b.classList.toggle('on', turboT); } else { tb[k] = 1; b.classList.add('on'); } }, { passive: false });
+  b.addEventListener('touchend', e => { e.preventDefault(); if (k !== 'turbo') { tb[k] = 0; b.classList.remove('on'); } }, { passive: false });
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; } }, { passive: false });
+addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) joyMove(t);
+    else if (t.identifier === look.id) { turn(t.clientX - look.x, t.clientY - look.y, .0045); look.x = t.clientX; look.y = t.clientY; }
+  }
+  e.preventDefault();
+}, { passive: false });
+const endT = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } if (t.identifier === look.id) look.id = null; } };
+addEventListener('touchend', endT); addEventListener('touchcancel', endT);
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+function showOverlay(label) { goBtn.textContent = label; overlay.classList.remove('hidden'); document.body.classList.remove('playing'); started = false; if (AC) AC.suspend(); }
+function begin() {
+  overlay.classList.add('hidden'); document.body.classList.add('playing'); started = true; startAudio();
+  if (!isTouch) lockPointer();
+}
+goBtn.addEventListener('click', begin);
+document.getElementById('help').addEventListener('click', () => { if (document.pointerLockElement) document.exitPointerLock(); showOverlay('Continuar ▶'); });
+
+/* ---------- sonido procedural: viento, quena y aves ---------- */
+let AC = null, master = null, rev = null, windG = null, windF = null, muted = false, musicOn = true, speedK = 0;
+const muteBtn = document.getElementById('mute'), musicBtn = document.getElementById('music');
+function toggleMute() { muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊'; if (master) master.gain.setTargetAtTime(muted ? 0 : .9, AC.currentTime, .08); }
+function toggleMusic() { musicOn = !musicOn; musicBtn.classList.toggle('off', !musicOn); }
+muteBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); if (!AC && !muted) startAudio(); });
+musicBtn.addEventListener('click', e => { e.stopPropagation(); toggleMusic(); if (!AC) startAudio(); });
+let noiseB = null;
+function noiseBuf(sec, brown) {
+  const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); let l = 0;
+  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { l = (l + .02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w; }
+  return b;
+}
+const SCALE = [329.63, 392, 440, 493.88, 587.33, 659.25, 783.99, 880, 987.77];
+function startAudio() {
+  if (AC) { AC.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  AC = new C(); AC.resume();
+  master = AC.createGain(); master.gain.value = muted ? 0 : .9;
+  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  rev = AC.createConvolver(); const len = AC.sampleRate * 4.5 | 0, ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  rev.buffer = ir; const revG = AC.createGain(); revG.gain.value = .5; rev.connect(revG); revG.connect(master);
+  noiseB = noiseBuf(3, false);
+  // viento de fondo (grave) + viento de velocidad (silbido)
+  const s1 = AC.createBufferSource(); s1.buffer = noiseBuf(4, true); s1.loop = true;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+  const g1 = AC.createGain(); g1.gain.value = .22; s1.connect(lp); lp.connect(g1); g1.connect(master);
+  const lfo = AC.createOscillator(); lfo.frequency.value = .07; const lg = AC.createGain(); lg.gain.value = .12; lfo.connect(lg); lg.connect(g1.gain); lfo.start();
+  const s2 = AC.createBufferSource(); s2.buffer = noiseB; s2.loop = true;
+  windF = AC.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 500; windF.Q.value = .8;
+  windG = AC.createGain(); windG.gain.value = .03; s2.connect(windF); windF.connect(windG); windG.connect(master);
+  const lfo2 = AC.createOscillator(); lfo2.frequency.value = .19; const lg2 = AC.createGain(); lg2.gain.value = 140; lfo2.connect(lg2); lg2.connect(windF.frequency); lfo2.start();
+  s1.start(); s2.start();
+  const musicLoop = () => { let wait = 2500; if (AC.state === 'running' && musicOn && !muted) wait = phrase() * 1000 + 3500 + Math.random() * 5000; setTimeout(musicLoop, wait); };
+  setTimeout(musicLoop, 2500);
+  const birdLoop = () => { if (AC.state === 'running') bird(); setTimeout(birdLoop, 14000 + Math.random() * 18000); };
+  setTimeout(birdLoop, 6000);
+}
+function quena(f, t, dur, vol) {
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), g2 = AC.createGain(), vib = AC.createOscillator(), vg = AC.createGain(), out = AC.createGain();
+  o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = .12;
+  vib.frequency.value = 5.2; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * .011, t + Math.min(.4, dur * .6));
+  vib.connect(vg); vg.connect(o.frequency); vg.connect(o2.frequency);
+  o.connect(g); o2.connect(g2); g2.connect(g);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .06); g.gain.setTargetAtTime(vol * .7, t + .08, .2); g.gain.setTargetAtTime(.0001, t + dur, .07);
+  const ns = AC.createBufferSource(), nf = AC.createBiquadFilter(), ng = AC.createGain();
+  ns.buffer = noiseB; nf.type = 'bandpass'; nf.frequency.value = f * 2.2; nf.Q.value = 1.5;
+  ng.gain.setValueAtTime(.0001, t); ng.gain.exponentialRampToValueAtTime(vol * .9, t + .025); ng.gain.setTargetAtTime(vol * .12, t + .04, .05); ng.gain.setTargetAtTime(.0001, t + dur, .06);
+  ns.connect(nf); nf.connect(ng); ng.connect(out); g.connect(out);
+  out.gain.value = 1; out.connect(master); out.connect(rev);
+  const end = t + dur + .5; o.start(t); o2.start(t); vib.start(t); ns.start(t, Math.random()); o.stop(end); o2.stop(end); vib.stop(end); ns.stop(end);
+}
+function phrase() {
+  const beat = .5 + Math.random() * .1, pats = [[1, .5, .5], [1.5, .5], [.5, .5, 1], [2], [.5, .5, .5, .5]];
+  let t = AC.currentTime + .1, i = 2 + (Math.random() * 3 | 0); const n = 7 + (Math.random() * 6 | 0); let c = 0;
+  while (c < n) {
+    for (const d of pats[Math.random() * pats.length | 0]) {
+      if (c >= n) break;
+      i += [-2, -1, -1, 1, 1, 2, 0][Math.random() * 7 | 0]; i = Math.max(0, Math.min(SCALE.length - 1, i)); if (i > 6 && Math.random() < .5) i -= 2;
+      let dur = d * beat; if (c === n - 1) { i = [0, 2, 5][Math.random() * 3 | 0]; dur = beat * 2.5; }
+      if (Math.random() < .2 && i > 0) quena(SCALE[i - 1], t, .07, .05);
+      quena(SCALE[i], t + (dur > .3 ? .06 : 0), dur * .95, .085); t += dur; c++;
+    }
+  }
+  return t - AC.currentTime;
+}
+function bird() {
+  const t0 = AC.currentTime, reps = 2 + (Math.random() * 2 | 0), pan = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+  if (pan) { pan.pan.value = Math.random() * 1.6 - .8; hp.connect(pan); pan.connect(rev); pan.connect(master); } else { hp.connect(rev); }
+  for (let k = 0; k < reps; k++) {
+    const t = t0 + k * .55, o = AC.createOscillator(), g = AC.createGain(), f0 = 2700 + Math.random() * 400;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * .62, t + .42);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.022, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + .45);
+    o.connect(g); g.connect(hp); o.start(t); o.stop(t + .5);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!AC) return; if (document.hidden) AC.suspend(); else if (started) AC.resume(); });
+
+/* ---------- tamaño y bucle principal ---------- */
+function onResize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', onResize);
+if (P.has('play')) { overlay.classList.add('hidden'); document.body.classList.add('playing'); started = true; }
+
+const altEl = document.getElementById('alt'), mistEl = document.getElementById('mist');
+const fwd = new THREE.Vector3(), fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
+const clock = new THREE.Clock(); let time = 0, frames = 0, fpsT = 0, lastHud = '', sortT = 9, mist = 0, yawRate = 0;
+const adaptive = !P.has('fixed');
+window.__andesOK = true;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05); time += dt;
+  U.uTime.value = time;
+  let ix = 0, iz = 0, iy = 0, boost = false;
+  const y0 = yaw;
+  if (started) {
+    ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+    iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
+    iy = (keys.Space || keys.KeyE ? 1 : 0) - (keys.KeyC || keys.ControlLeft || keys.KeyQ ? 1 : 0) + tb.up - tb.down;
+    boost = keys.ShiftLeft || keys.ShiftRight || turboT;
+  } else if (!P.has('play')) { ix = -.03; }
+  yaw -= ix * 1.0 * dt;
+  // planeo: la velocidad responde con inercia y aumenta en picada
+  let target = Math.max(3, 17 + iz * 16) + Math.max(0, -Math.sin(pitch)) * 30;
+  if (boost) target *= 2.6;
+  speed += (target - speed) * (1 - Math.exp(-dt * 1.1));
+  fwd.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  vel.copy(fwd).multiplyScalar(speed); vel.y += iy * 14 + Math.sin(time * .4) * .6;
+  pos.addScaledVector(vel, dt);
+  const lim = 2700; pos.x = Math.max(-lim, Math.min(lim, pos.x)); pos.z = Math.max(-lim, Math.min(lim, pos.z));
+  const gy = full(pos.x, pos.z) + 9; if (pos.y < gy) { pos.y += (gy - pos.y) * Math.min(1, dt * 8); if (pos.y < gy - 6) pos.y = gy - 6; if (pitch < -.05) pitch += dt * .8; }
+  pos.y = Math.max(WL + 6, Math.min(3300, pos.y));
+  // alabeo como un cóndor
+  yawRate += ((yaw - y0) / Math.max(dt, 1e-3) - yawRate) * (1 - Math.exp(-dt * 4));
+  roll += (Math.max(-.65, Math.min(.65, yawRate * .9)) - roll) * (1 - Math.exp(-dt * 3));
+  camera.position.copy(pos);
+  camera.rotation.set(pitch, yaw, roll + Math.sin(time * .6) * .015, 'YXZ');
+  skyMesh.position.copy(pos);
+  updateCondors(time, dt); updateLlamas(time);
+  sortT += dt; if (sortT > .3) { sortT = 0; sortClouds(pos); }
+  const m = mistAt(pos); mist += (m - mist) * (1 - Math.exp(-dt * 4)); mistEl.style.opacity = mist.toFixed(3);
+  const hud = `Altitud ${fmt(Math.round((ALT0 + pos.y) / 10) * 10)} m · ${Math.round(speed * 3.6)} km/h`;
+  if (hud !== lastHud) { altEl.textContent = hud; lastHud = hud; }
+  if (AC && windG) { speedK = Math.min(1, speed / 60); const t = AC.currentTime; windG.gain.setTargetAtTime(.03 + speedK * .38 + mist * .1, t, .15); windF.frequency.setTargetAtTime(350 + speedK * 1300, t, .2); }
+  renderer.render(scene, camera);
+  frames++; fpsT += dt;
+  if (fpsT > 2) { const fps = frames / fpsT; frames = 0; fpsT = 0; if (adaptive && fps < 42 && PR > .6) { PR = Math.max(.6, PR * .85); renderer.setPixelRatio(PR); } window.__fps = fps; }
+  window.__frames = (window.__frames || 0) + 1;
+});
+</script>
+</body>
+</html>
