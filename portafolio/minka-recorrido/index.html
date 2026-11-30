@@ -195,6 +195,83 @@ const winMat = new THREE.MeshLambertMaterial({ color: 0x2a3140, emissive: new TH
 const winGeo = new THREE.PlaneGeometry(3.0, 1.4);
 for (let k = 0; k < 2; k++) for (let i = -4; i <= 4; i++) { const w = new THREE.Mesh(winGeo, winMat); w.position.set(42.98, 2 + k * 4, i * 5); w.rotation.y = -Math.PI / 2; scene.add(w); }
 
+/* ---------- patio de adoquines 10 × 10 m (al oeste de la plaza) ---------- */
+// Adoquín de concreto 20×10×6 cm (supuesto). Texturas dibujadas en canvas: pocas mallas, con mipmaps.
+const PX = -21, PZ = 0, PS = 10, PB = 0.5; // centro, lado, ancho del borde decorativo
+const shade = (g, x, y, w, h, base, v) => { const k = 1 + (Math.random() - 0.5) * v; g.fillStyle = `rgb(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0})`; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x, y, w, 2); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x, y + h - 2, w, 2); };
+// espina de pescado 90° periódica: celda de 8×8 unidades (1 u = 10 cm → 0.8 m)
+const hbTex = canvasTex(512, 512, (g, w) => {
+  const u = w / 8, J = 3; g.fillStyle = '#4a4744'; g.fillRect(0, 0, w, w);
+  const GR = [[150, 146, 140], [138, 134, 128], [160, 156, 149]];
+  for (let i = -16; i <= 16; i++) for (let j = -8; j <= 8; j++) {
+    const a = i + 2 * j, b = i - 2 * j;
+    for (const [ox, oy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) {
+      const x = (a + ox) * u, y = (b + oy) * u; if (x > w + u || y > w + u || x < -3 * u || y < -3 * u) continue;
+      const c = GR[(Math.random() * 3) | 0];
+      shade(g, x + J / 2, y + J / 2, 2 * u - J, u - J, c, 0.08);       // horizontal
+      shade(g, x + J / 2, y + u + J / 2, u - J, 2 * u - J, c, 0.08);   // vertical
+    }
+  }
+  noise(g, w, w, 0.05, 5000);
+});
+hbTex.rotation = Math.PI / 4; hbTex.center.set(0.5, 0.5); hbTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+// borde: 1 m de largo × 0.5 m: soldado grafito 20 cm + 2 hiladas terracota + 1 hilada grafito
+const TERRA = [168, 88, 58], CHAR = [62, 62, 64];
+const borderTex = canvasTex(512, 256, (g, w, h) => {
+  const u = w / 10; g.fillStyle = '#2e2b29'; g.fillRect(0, 0, w, h); const J = 3;
+  for (let i = 0; i < 10; i++) shade(g, i * u + J / 2, J / 2, u - J, 2 * u - J, CHAR, 0.1);
+  for (let r = 0; r < 2; r++) for (let i = -1; i < 5; i++) shade(g, (i * 2 + r) * u + J / 2, (2 + r) * u + J / 2, 2 * u - J, u - J, TERRA, 0.12);
+  for (let i = 0; i < 5; i++) shade(g, i * 2 * u + J / 2, 4 * u + J / 2, 2 * u - J, u - J, CHAR, 0.1);
+  noise(g, w, h, 0.05, 2500);
+});
+// rosa central Ø 3.2 m: estrella de 8 puntas + anillos de adoquín
+const RR = 1.6;
+const roseTex = canvasTex(1024, 1024, (g, w) => {
+  const c = w / 2, s = c / RR; g.fillStyle = '#2e2b29'; g.fillRect(0, 0, w, w);
+  const ringP = (r0, r1, col, len) => { const n = Math.max(6, Math.round(2 * Math.PI * (r0 + r1) / 2 / len));
+    for (let k = 0; k < n; k++) { const a0 = k / n * 6.2832 + 0.004, a1 = (k + 1) / n * 6.2832 - 0.004, f = 1 + (Math.random() - 0.5) * 0.12;
+      g.fillStyle = `rgb(${col[0] * f | 0},${col[1] * f | 0},${col[2] * f | 0})`; g.beginPath(); g.arc(c, c, r1 * s - 1.5, a0, a1); g.arc(c, c, r0 * s + 1.5, a1, a0, true); g.closePath(); g.fill(); } };
+  ringP(0, 1.2, [150, 146, 140], 0.2); ringP(0.2, 0.4, [150, 146, 140], 0.1); ringP(0.4, 0.6, [150, 146, 140], 0.1); ringP(0.6, 0.8, [150, 146, 140], 0.1); ringP(0.8, 1.0, [150, 146, 140], 0.1); ringP(1.0, 1.2, [150, 146, 140], 0.1);
+  for (let k = 0; k < 16; k++) { // estrella: 8 puntas largas terracota y 8 cortas grafito, mitades en dos tonos
+    const a = k / 16 * 6.2832, L = (k % 2 ? 0.75 : 1.18) * s, wd = 0.17 * s;
+    for (const side of [-1, 1]) { g.fillStyle = k % 2 ? (side > 0 ? '#3e3e40' : '#59595b') : (side > 0 ? '#a8583a' : '#c4704c');
+      g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * L, c + Math.sin(a) * L); g.lineTo(c + Math.cos(a + side * 0.35) * wd * 1.4, c + Math.sin(a + side * 0.35) * wd * 1.4); g.closePath(); g.fill(); } }
+  ringP(0, 0.12, TERRA, 0.12);
+  ringP(1.2, 1.4, CHAR, 0.1); ringP(1.4, 1.6, TERRA, 0.2);
+  noise(g, w, w, 0.05, 9000);
+}, true);
+roseTex.wrapS = roseTex.wrapT = THREE.ClampToEdgeWrapping; roseTex.anisotropy = hbTex.anisotropy;
+const patio = new THREE.Group(); patio.position.set(PX, 0, PZ); scene.add(patio);
+const flat = (geo, map, y, ro = 0) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1 - ro, polygonOffsetUnits: -1 - ro })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = ro; m.receiveShadow = true; patio.add(m); return m; };
+const FI = PS - 2 * PB; hbTex.repeat.set(FI / 0.8, FI / 0.8);
+flat(new THREE.PlaneGeometry(FI, FI), hbTex, 0.012);
+for (let k = 0; k < 4; k++) { // borde decorativo (la hilada de soldado queda hacia afuera)
+  const len = k < 2 ? PS : PS - 2 * PB, t = borderTex.clone(); t.needsUpdate = true; t.repeat.set(len, 1);
+  const m = flat(new THREE.PlaneGeometry(len, PB), t, 0.012);
+  const ang = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][k];
+  m.rotation.order = 'YXZ'; m.rotation.y = ang; m.rotation.x = -Math.PI / 2; m.rotation.z = 0;
+  const d = PS / 2 - PB / 2; m.position.set(k === 2 ? d : k === 3 ? -d : 0, 0.012, k === 0 ? d : k === 1 ? -d : 0);
+}
+flat(new THREE.CircleGeometry(RR, 64), roseTex, 0.014, 1);
+// borde de confinamiento: sardinel de concreto 15 cm, 6 cm sobre el piso
+for (let k = 0; k < 4; k++) { const L = PS + 0.3, b = new THREE.Mesh(new THREE.BoxGeometry(k < 2 ? L : 0.15, 0.08, k < 2 ? 0.15 : L), M.concrete); b.position.set(k === 2 ? PS / 2 + 0.075 : k === 3 ? -PS / 2 - 0.075 : 0, 0.04, k === 0 ? PS / 2 + 0.075 : k === 1 ? -PS / 2 - 0.075 : 0); b.receiveShadow = true; patio.add(b); }
+// sendero de conexión con el acceso oeste de la plaza
+const walkL = (-13.2 - PX) - PS / 2 - 0.15; const wt = hbTex.clone(); wt.needsUpdate = true; wt.repeat.set(walkL / 0.8, 2.4 / 0.8);
+const walk = flat(new THREE.PlaneGeometry(walkL, 2.4), wt, 0.011); walk.position.x = PS / 2 + 0.15 + walkL / 2;
+// 8 balizas bajas (decorativas, supuestas) con charcos de luz cálida de noche
+const bolGeo = new THREE.CylinderGeometry(0.07, 0.08, 0.8, 10), bolTop = new THREE.CylinderGeometry(0.075, 0.075, 0.06, 10);
+const poolMat = new THREE.MeshBasicMaterial({ map: dotTex, color: K3000.clone().multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const roseGlowMat = new THREE.MeshBasicMaterial({ map: dotTex, color: K2300.clone().multiplyScalar(0.35), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const patioNight = [];
+for (let i = 0; i < 8; i++) {
+  const a = i * Math.PI / 4, q = PS / 2 + 0.45, x = Math.abs(Math.cos(a)) > 0.1 ? Math.sign(Math.cos(a)) * q : 0, z = Math.abs(Math.sin(a)) > 0.1 ? Math.sign(Math.sin(a)) * q : 0;
+  if (x > 0 && Math.abs(z) < 1) continue; // deja libre el sendero
+  const b = new THREE.Mesh(bolGeo, M.black); b.position.set(x, 0.4, z); b.castShadow = true; patio.add(b);
+  const t = new THREE.Mesh(bolTop, M.lens); t.position.set(x, 0.83, z); patio.add(t);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(x * 0.9, 0.03, z * 0.9); pool.renderOrder = 3; patio.add(pool); patioNight.push(pool);
+}
+const rg = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5), roseGlowMat); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.035; rg.renderOrder = 3; patio.add(rg); patioNight.push(rg);
+
 /* ---------- vegetación instanciada (pocas llamadas de dibujo) ---------- */
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const LEAF_C = [0x3f7a35, 0x4f8a3e, 0x2f6328, 0x6a9a4a, 0x5f8f3a, 0x7aa04e].map(c => new THREE.Color(c));
@@ -338,7 +415,7 @@ function setNight(n) {
   hemi.color.set(n ? 0x5a6f9a : 0xd6e7ff); hemi.groundColor.set(n ? 0x16120e : 0x7a6a55); hemi.intensity = n ? 0.9 : 1.5;
   sun.color.set(n ? 0x9fb4ff : 0xfff0da); sun.intensity = n ? 0.25 : 2.6; sun.position.set(n ? -10 : 13, n ? 22 : 21, n ? -8 : 9);
   renderer.toneMappingExposure = n ? 1.4 : 0.95;
-  stars.visible = n; beams.forEach(b => b.visible = n); glowMeshes.forEach(g => g.visible = n); lensGlows.forEach(g => g.visible = n);
+  stars.visible = n; beams.forEach(b => b.visible = n); glowMeshes.forEach(g => g.visible = n); lensGlows.forEach(g => g.visible = n); patioNight.forEach(g => g.visible = n);
   M.led.color.copy(K2300).multiplyScalar(n ? 3.2 : 0.9); M.lens.color.copy(K3000).multiplyScalar(n ? 4 : 0.25);
   M.recess.emissiveIntensity = n ? 0.35 : 0; woodMats.forEach(m => m.emissiveIntensity = n ? 0.07 : 0); winMat.emissiveIntensity = n ? 0.35 : 0;
   for (const im of instMeshes) { im.material = n ? nightLeaf : dayLeaf; im.instanceColor.array.set(n ? im.userData.night : im.userData.day); im.instanceColor.needsUpdate = true; }
@@ -350,6 +427,7 @@ function setNight(n) {
 /* ---------- recorrido guiado ---------- */
 const E = 1.6; // altura de ojos
 const STOPS = [
+  { p: new THREE.Vector3(PX - 4.6, 2.7, PZ + 4.4), t: new THREE.Vector3(PX + 0.3, 0, PZ - 0.3), T: 'Patio de adoquines 10 × 10 m', D: '100 m² de adoquín de concreto 20×10×6 cm en espina de pescado a 45°, borde terracota y grafito, rosa central Ø 3.2 m y sardinel de confinamiento. Estimado: 50 u/m² ≈ 5,000 u + 5 % de desperdicio ≈ 5,250 u.' },
   { p: polar(15.5, 180, E), t: new THREE.Vector3(0, 1.3, 0), T: 'Acceso oeste', D: 'Llegas a la Zona Seating Exterior: una plaza circular de ~26 m de diámetro con adoquín de 60×30 cm.' },
   { p: polar(4.4, 166, E), t: polar(6.0, 128, 0.7), T: 'Anillo de circulación', D: 'Pasillo de ~2 m entre la banca central y las bancas dobles en arco. Libre para caminar.' },
   { p: polar(4.7, 112, E), t: new THREE.Vector3(0, 1.0, 0), T: 'Banca central · Jardinera 1', D: 'Banca circular de Ø 6.4 m alrededor de una araucaria, con 3 estacas de luz y 4 tomacorrientes.' },
@@ -359,7 +437,7 @@ const STOPS = [
   { p: polar(10.8, -36, E), t: polar(8.9, -66, 0.5), T: 'Banca doble · cara exterior', D: 'La otra cara de la banca mira al césped. En los respaldos hay 16 tomacorrientes dobles con USB-C.' },
   { p: polar(18, -100, 9.5), t: new THREE.Vector3(0, 0, 0), T: 'Vista general', D: 'Carga instalada 701 W · máxima demanda ≈ 0.49 kW. Cambia día / noche con el botón de arriba.' },
 ];
-const VIA = [[polar(11, 180, E), polar(7.5, 177, E), polar(5, 172, E)], [polar(4.35, 140, E)], [polar(4.3, 105, E)], [polar(4.2, 62, E)],
+const VIA = [[new THREE.Vector3(PX + 0.5, 2.0, PZ + 3.0), new THREE.Vector3(-17.5, E, 0.8)], [polar(11, 180, E), polar(7.5, 177, E), polar(5, 172, E)], [polar(4.35, 140, E)], [polar(4.3, 105, E)], [polar(4.2, 62, E)],
   [polar(4.4, 14, E), polar(7, 2, E), polar(9.6, 1, E)], [polar(10.7, -10, E), polar(10.7, -22, E)], [polar(12.5, -62, 3), polar(15.5, -86, 6.5)]];
 const SEGS = VIA.map((v, i) => { const c = new THREE.CatmullRomCurve3([STOPS[i].p, ...v, STOPS[i + 1].p], false, 'centripetal'); return { c, dur: Math.max(4, c.getLength() / 1.25) }; });
 const HOLD = 5.5;
@@ -401,6 +479,7 @@ function blocked(x, z) {
   return false;
 }
 function zoneName(x, z) {
+  if (Math.abs(x - PX) < PS / 2 + 0.5 && Math.abs(z - PZ) < PS / 2 + 0.5) return 'Patio de adoquines 10 × 10 m';
   const r = Math.hypot(x, z), th = Math.abs(Math.atan2(-z, x) / D2R);
   if (r < 5.1) return r < 3.9 ? 'Banca central · Jardinera 1' : 'Anillo de circulación';
   if (r > 13.3) return 'Césped perimetral';
