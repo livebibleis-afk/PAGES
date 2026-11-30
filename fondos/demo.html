@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Demo · Fondo animado intercambiable — Exel</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Inter, sans-serif; color: #e2e8f0; background: #070a13; line-height: 1.6; }
+    main { max-width: 760px; margin: 0 auto; padding: 56px 20px 120px; }
+    h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; margin: 0 0 12px; color: #fff; }
+    .sub { color: #cbd5e1; font-size: 1.1rem; margin: 0 0 32px; }
+    .card { background: rgba(12, 18, 34, .62); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 22px; margin: 18px 0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; }
+    pre { white-space: pre-wrap; word-break: break-all; background: rgba(0,0,0,.45); padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btns button { font: inherit; color: #fff; background: rgba(99,102,241,.35); border: 1px solid rgba(129,140,248,.5); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+    a { color: #67e8f9; }
+  </style>
+  <script src="fondo.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Fondo animado intercambiable</h1>
+    <p class="sub">Inspirado en mis mundos 3D: Jardín Abisal, Selva Tropical y Andes del Perú. Toca el botón redondo de abajo a la izquierda para cambiarlo.</p>
+
+    <div class="card">
+      <h2>Cámbialo desde aquí también</h2>
+      <div class="btns">
+        <button onclick="FondoExel.poner('oceano')">🌊 Océano</button>
+        <button onclick="FondoExel.poner('selva')">🌴 Selva</button>
+        <button onclick="FondoExel.poner('andes')">🏔️ Andes</button>
+        <button onclick="FondoExel.poner('ninguno')">⏸️ Sin fondo</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cómo ponerlo en otra página</h2>
+      <p>Pega esta línea antes de <code>&lt;/head&gt;</code>:</p>
+      <pre>&lt;script src="https://livebibleis-afk.github.io/PAGES/fondos/fondo.js" defer&gt;&lt;/script&gt;</pre>
+      <p>Opciones en la misma etiqueta: <code>data-fondo="selva"</code> (fondo inicial), <code>data-oscuro="0.6"</code> (más oscuro para leer mejor) y <code>data-lado="derecha"</code> (lado del botón).</p>
+    </div>
+
+    <div class="card">
+      <h2>Ligero para iPhone</h2>
+      <p>Se dibuja a resolución reducida, a unos 30 cuadros por segundo, se detiene cuando la pestaña no está visible y empieza en pausa si tu iPhone tiene activado “Reducir movimiento”. Lleva un velo oscuro para que el texto se lea bien. La elección se recuerda en cada visita.</p>
+    </div>
+
+    <div class="card">
+      <h2>Los mundos completos</h2>
+      <p><a href="../portafolio/oceano/">🌊 Jardín Abisal</a> · <a href="../portafolio/selva/">🌴 Selva Tropical</a> · <a href="../portafolio/andes/">🏔️ Andes del Perú</a></p>
+    </div>
+  </main>
+</body>
+</html>
