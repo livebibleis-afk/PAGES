@@ -39,7 +39,7 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 4
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
-controls.minDistance = 1.5; controls.maxDistance = 60;
+controls.minDistance = 1.5; controls.maxDistance = 40;
 
 // ---------- texturas procedurales ----------
 function canvasTex(w, h, draw, repeat = [1, 1], srgb = true) {
@@ -109,7 +109,7 @@ function cap(profile, rOf, th, mat) {
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; world.add(m);
 }
 
-const SEAT_H = 0.45, D = 0.80, LIP = 0.15, TOE = 0.20, BACK_TOP = 0.88, WALL_H = 1.0, WALL_T = 0.18, SOIL_H = 0.50;
+const SEAT_H = 0.45, D = 0.80, LIP = 0.15, TOE = 0.20, BACK_TOP = 0.88, WALL_H = 1.0, WALL_T = 0.15, SOIL_H = 0.50;
 const stripLights = []; // luces de relleno de la cinta
 const glowMeshes = [];
 // Banca: rW = radio del muro de respaldo, dir = +1 asiento hacia afuera / -1 hacia el centro
@@ -145,15 +145,48 @@ function wall(rW, dir, thA, thB) {
   ring(r(0.12), WALL_H + 0.08, r(0.12), WALL_H + 0.02, thA, thB, M.metal);
 }
 
-// ---------- piso ----------
-const ground = new THREE.Mesh(new THREE.CircleGeometry(13.05, 128), M.floor);
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-paverTex.repeat.set(26.1 / 2.4, 26.1 / 2.4);
-// anillo de piso alrededor de la banca central (círculo en planta, r≈3.7 m)
-const inlay = new THREE.Mesh(new THREE.RingGeometry(3.62, 3.74, 128), new THREE.MeshStandardMaterial({ color: 0x5d5853, roughness: 0.8 }));
-inlay.rotation.x = -Math.PI / 2; inlay.position.y = 0.003; inlay.receiveShadow = true; scene.add(inlay);
-// césped perimetral (contexto, estimado)
-const lawn = new THREE.Mesh(new THREE.RingGeometry(13, 150, 128), new THREE.MeshStandardMaterial({ color: 0x3e5f2e, roughness: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.y = 0.002; scene.add(lawn);
+// ---------- piso: Plaza Arauco 10 x 10 m (adoquín 20x10x6 cm) + pasajes del C.C. ----------
+const PS = 10, PB = 0.5;
+const shade = (g, x, y, w, h, base, v) => { const k = 1 + (Math.random() - 0.5) * v; g.fillStyle = `rgb(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0})`; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x, y, w, 2); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x, y + h - 2, w, 2); };
+// espina de pescado 90° periódica (celda 8x8 u, 1 u = 10 cm → 0.8 m), girada 45°
+const hbTex = canvasTex(512, 512, (g, w) => {
+  const u = w / 8, J = 3; g.fillStyle = '#4a4744'; g.fillRect(0, 0, w, w);
+  const GR = [[150, 146, 140], [138, 134, 128], [160, 156, 149]];
+  for (let i = -16; i <= 16; i++) for (let j = -8; j <= 8; j++) {
+    const a = i + 2 * j, b = i - 2 * j;
+    for (const [ox, oy] of [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]]) {
+      const x = (a + ox) * u, y = (b + oy) * u; if (x > w + u || y > w + u || x < -3 * u || y < -3 * u) continue;
+      const c = GR[(Math.random() * 3) | 0];
+      shade(g, x + J / 2, y + J / 2, 2 * u - J, u - J, c, 0.08); shade(g, x + J / 2, y + u + J / 2, u - J, 2 * u - J, c, 0.08);
+    }
+  }
+  noise(g, w, w, 0.05, 5000);
+});
+hbTex.rotation = Math.PI / 4; hbTex.center.set(0.5, 0.5);
+const TERRA = [168, 88, 58], CHAR = [62, 62, 64];
+const borderTex = canvasTex(512, 256, (g, w, h) => { // 1 m x 0.5 m: soldado grafito + 2 hiladas terracota + 1 grafito
+  const u = w / 10; g.fillStyle = '#2e2b29'; g.fillRect(0, 0, w, h); const J = 3;
+  for (let i = 0; i < 10; i++) shade(g, i * u + J / 2, J / 2, u - J, 2 * u - J, CHAR, 0.1);
+  for (let r = 0; r < 2; r++) for (let i = -1; i < 5; i++) shade(g, (i * 2 + r) * u + J / 2, (2 + r) * u + J / 2, 2 * u - J, u - J, TERRA, 0.12);
+  for (let i = 0; i < 5; i++) shade(g, i * 2 * u + J / 2, 4 * u + J / 2, 2 * u - J, u - J, CHAR, 0.1);
+  noise(g, w, h, 0.05, 2500);
+});
+// porcelanato de pasajes 0.60 x 0.60 m (blanco: circulación interna)
+const tileTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9c6c0'; g.fillRect(0, 0, w, h); const t = w / 4;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const s = 232 + Math.random() * 12; g.fillStyle = `rgb(${s},${s - 2},${s - 6})`; g.fillRect(i * t + 1, j * t + 1, t - 2, t - 2); } noise(g, w, h, 0.03, 2500); });
+const flat = (geo, map, y, ro = 0, rough = 0.85) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: rough, polygonOffset: true, polygonOffsetFactor: -1 - ro, polygonOffsetUnits: -1 - ro })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = ro; m.receiveShadow = true; scene.add(m); return m; };
+tileTex.repeat.set(120 / 2.4, 120 / 2.4);
+flat(new THREE.PlaneGeometry(120, 120), tileTex, 0, 0, 0.35);
+const FI = PS - 2 * PB; hbTex.repeat.set(FI / 0.8, FI / 0.8);
+flat(new THREE.PlaneGeometry(FI, FI), hbTex, 0.012, 1);
+for (let k = 0; k < 4; k++) {
+  const len = k < 2 ? PS : PS - 2 * PB, t = borderTex.clone(); t.needsUpdate = true; t.repeat.set(len, 1);
+  const m = flat(new THREE.PlaneGeometry(len, PB), t, 0.012, 1);
+  m.rotation.order = 'YXZ'; m.rotation.y = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][k]; m.rotation.x = -Math.PI / 2;
+  const d = PS / 2 - PB / 2; m.position.set(k === 2 ? d : k === 3 ? -d : 0, 0.012, k === 0 ? d : k === 1 ? -d : 0);
+}
+// sardinel de confinamiento 15 cm (6 cm sobre el piso)
+for (let k = 0; k < 4; k++) { const L = PS + 0.3, b = new THREE.Mesh(new THREE.BoxGeometry(k < 2 ? L : 0.15, 0.06, k < 2 ? 0.15 : L), M.concrete); b.position.set(k === 2 ? PS / 2 + 0.075 : k === 3 ? -PS / 2 - 0.075 : 0, 0.03, k === 0 ? PS / 2 + 0.075 : k === 1 ? -PS / 2 - 0.075 : 0); b.receiveShadow = true; scene.add(b); }
 
 // ---------- vegetación ----------
 const leafMats = [0x3f7a35, 0x4f8a3e, 0x2f6328, 0x6a9a4a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
@@ -179,18 +212,18 @@ function grassTuft(p, s = 1) { // gramínea ornamental
 // Conífera tipo araucaria (como en el corte de la banca exterior) — ramas en verticilos con follaje instanciado
 const leafInst = [[], [], []], branchInst = [];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
-function tree(p, H = 4.8) {
+function tree(p, H = 4.8, S = 1) {
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, H, 8), barkMat); trunk.position.copy(p); trunk.position.y += H / 2; trunk.castShadow = true; world.add(trunk);
   const whorls = 10, rot0 = rnd() * 6;
   for (let i = 0; i < whorls; i++) {
-    const t = i / (whorls - 1), y = p.y + 1.5 + t * (H - 1.7), Lb = 1.25 * (1 - t) + 0.3;
+    const t = i / (whorls - 1), y = p.y + 1.5 + t * (H - 1.7), Lb = (1.25 * (1 - t) + 0.3) * S;
     for (let k = 0; k < 7; k++) {
       const a = rot0 + i * 0.5 + k * Math.PI * 2 / 7 + (rnd() - 0.5) * 0.3, up = 0.12 + rnd() * 0.12;
       const dir = new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
       _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); _v.copy(p).setY(y).addScaledVector(dir, Lb / 2);
       branchInst.push(new THREE.Matrix4().compose(_v.clone(), _q.clone(), new THREE.Vector3(1, Lb, 1)));
       for (const f of [0.2, 0.33, 0.46, 0.59, 0.72, 0.85, 0.97, 1.06]) {
-        const sz = 0.5 * (0.16 + 0.16 * f) * (0.8 + rnd() * 0.4) * (0.75 + 0.35 * (1 - t));
+        const sz = S * 0.5 * (0.16 + 0.16 * f) * (0.8 + rnd() * 0.4) * (0.75 + 0.35 * (1 - t));
         _v.copy(p).setY(y).addScaledVector(dir, Lb * f); _v.y += -0.05 * f + (rnd() - 0.5) * 0.12; _v.x += (rnd() - 0.5) * 0.1; _v.z += (rnd() - 0.5) * 0.1;
         _q.setFromEuler(new THREE.Euler(rnd() * 0.4, a, rnd() * 0.4));
         leafInst[(i + k) % 3].push(new THREE.Matrix4().compose(_v.clone(), _q.clone(), new THREE.Vector3(sz * 1.2, sz * 0.65, sz)));
@@ -245,59 +278,75 @@ function socket(rW, dir, th) {
 const labels = [];
 function label(text, p) { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = text; const o = new CSS2DObject(d); o.position.copy(p); scene.add(o); labels.push(o); }
 
-// ================== MODELO ==================
-// Banca central (Jardinera 1): muro r=2.40, asiento hacia afuera hasta r≈3.20
-const RC = 2.40;
-bench(RC, +1, 0, 360, 6);
+// ================== MODELO 10 x 10 m ==================
+// Banca central (Jardinera 1): muro r = 0.95, asiento hacia afuera hasta r = 1.75 (Ø 3.50)
+const RC = 0.95, RCS = RC + D;
+bench(RC, +1, 0, 360, 4);
 wall(RC, +1, 0, 360);
-ring(0.001, SOIL_H, RC - WALL_T, SOIL_H, 0, 360, M.grass, 96);
-[0, 90, 180, 270].forEach(th => socket(RC, +1, th + 45));
-tree(new THREE.Vector3(0, SOIL_H, 0), 3.4);
-for (let i = 0; i < 3; i++) { const th = i * 120 + 30; grassTuft(polar(1.5, th, SOIL_H), 0.9); }
-for (let i = 0; i < 3; i++) { const th = 90 + i * 120; shrub(polar(1.55, th + 60, SOIL_H), 0.75, 6); }
-// 3 estacas en Jardinera 1
-for (let i = 0; i < 3; i++) { const th = 90 + i * 120; stake(polar(1.85, th, SOIL_H), polar(0.15, th, 2.6)); }
-
-// Bancas exteriores en arco (arriba y abajo del plano), θ 20°–160° y -160°–-20°
-const RI = 6.15, RO = 8.20; // muros de respaldo (banca interior mira al centro, exterior mira afuera)
-const RP = (RI + WALL_T + RO - WALL_T) / 2; // eje de jardinera 2 ≈ 7.18 m
+ring(0.001, SOIL_H, RC - WALL_T, SOIL_H, 0, 360, M.grass, 64);
+[45, 135, 225, 315].forEach(th => socket(RC, +1, th));
+tree(new THREE.Vector3(0, SOIL_H, 0), 3.0, 0.6);
+for (let i = 0; i < 3; i++) grassTuft(polar(0.55, i * 120 + 30, SOIL_H), 0.75);
+for (let i = 0; i < 3; i++) stake(polar(0.55, 90 + i * 120, SOIL_H), polar(0.1, 90 + i * 120, 2.4));
+// Pasillo anular libre 1.20 m (r 1.75–2.95). Banca en arco: respaldo r = 3.75, asiento mira al centro (r 2.95–3.75)
+// Jardinera en arco: suelo r 3.90–4.80 (alcorques 0.90 m), muro exterior hasta r = 4.95
+const RI = RCS + 1.20 + D, RPI = RI + WALL_T, RPO = RPI + 0.90, RO = RPO + WALL_T, RP = (RPI + RPO) / 2;
 for (const s of [+1, -1]) {
-  const a = s > 0 ? 20 : -160, b = s > 0 ? 160 : -20;
+  const a = s > 0 ? 25 : -155, b = s > 0 ? 155 : -25;
   bench(RI, -1, a, b, 3); wall(RI, -1, a, b);
-  bench(RO, +1, a, b, 3); wall(RO, +1, a, b);
-  // tapas de los extremos de la jardinera
+  ring(RO, 0, RO, WALL_H, a, b, M.concrete); ring(RO, WALL_H, RPO, WALL_H, a, b, M.concrete); ring(RPO, WALL_H, RPO, SOIL_H - 0.05, a, b, M.concrete);
+  ring(RO + 0.02, WALL_H + 0.02, RPO - 0.02, WALL_H + 0.05, a, b, M.metal);
   for (const th of [a, b]) cap([[0, 0], [RO - RI, 0], [RO - RI, WALL_H], [0, WALL_H]], u => RI + u, th, M.concrete);
-  ring(RI + WALL_T, SOIL_H, RO - WALL_T, SOIL_H, a, b, M.grass);
-  // 3 árboles en alcorques (Jardinera 2) + 2 estacas por árbol
-  for (const th of [a + 32, a + 70, a + 108]) {
-    treePit(polar(RP, th), th); tree(polar(RP, th, SOIL_H), 4.4 + rnd() * 0.8);
-    stake(polar(RP - 0.62, th, SOIL_H), polar(RP - 0.1, th, 3.1));
-    stake(polar(RP + 0.62, th, SOIL_H), polar(RP + 0.1, th, 3.1));
-    shrub(polar(RP - 0.35, th + 9, SOIL_H), 0.7, 5); shrub(polar(RP + 0.35, th - 9, SOIL_H), 0.7, 5);
+  ring(RPI, SOIL_H, RPO, SOIL_H, a, b, M.grass);
+  const dth = 0.62 / RP / D2R;
+  for (const th of [s * 60, s * 120]) {
+    treePit(polar(RP, th), th); tree(polar(RP, th, SOIL_H), 3.2 + rnd() * 0.4, 0.62);
+    stake(polar(RP, th - dth, SOIL_H), polar(RP, th - dth * 0.15, 3.0));
+    stake(polar(RP, th + dth, SOIL_H), polar(RP, th + dth * 0.15, 3.0));
   }
-  // Jardineras 3 y 4 en los extremos: arbustos + 2 estacas cada una
-  for (const [th, dth] of [[a + 7, 1], [b - 7, -1]]) {
-    tree(polar(RP, th + 2 * dth, SOIL_H), 2.6); shrub(polar(RP, th + 6 * dth, SOIL_H), 0.8, 7); grassTuft(polar(RP + 0.55, th + 1 * dth, SOIL_H)); grassTuft(polar(RP - 0.55, th + 1 * dth, SOIL_H));
-    stake(polar(RP - 0.5, th - 4 * dth, SOIL_H), polar(RP - 0.05, th + 2 * dth, 2.2));
-    stake(polar(RP + 0.5, th - 4 * dth, SOIL_H), polar(RP + 0.05, th + 2 * dth, 2.2));
+  for (const [th, k] of [[a + 5, 1], [b - 5, -1]]) {
+    shrub(polar(RP, th + 6 * k, SOIL_H), 0.7, 6); grassTuft(polar(RP, th + 1.5 * k, SOIL_H), 0.8);
+    stake(polar(RP, th, SOIL_H), polar(RP, th + 6 * k, 1.8));
   }
-  for (const th of [a + 20, a + 50, a + 90, a + 120]) grassTuft(polar(RP + (rnd() - 0.5) * 0.8, th, SOIL_H), 0.8);
-  // 6 tomacorrientes por arco
-  [a + 32, a + 70, a + 108].forEach(th => { socket(RI, -1, th + 12); socket(RO, +1, th - 12); });
+  grassTuft(polar(RP, s * 90, SOIL_H), 0.9); shrub(polar(RP, s * 90 + 9, SOIL_H), 0.6, 5); shrub(polar(RP, s * 90 - 9, SOIL_H), 0.6, 5);
+  [(a + b) / 2 - 25, (a + b) / 2 + 25].forEach(th => socket(RI, -1, th));
 }
 buildInstances();
-label('Banca central · Jardinera 1', new THREE.Vector3(0, 2.3, 0));
-label('Jardinera 2 · banca doble', polar(RP, 70, 2.0)); label('Jardinera 2 · banca doble', polar(RP, -110, 2.0));
-label('Jardinera 3', polar(RP, 27, 1.6)); label('Jardinera 4', polar(RP, 153, 1.6));
-label('Jardinera 3', polar(RP, -27, 1.6)); label('Jardinera 4', polar(RP, -153, 1.6));
-label('Acceso', polar(7.2, 0, 0.3)); label('Acceso', polar(7.2, 180, 0.3)); label('Hacia el Faro →', polar(15, 0, 0.3));
+label('Banca central Ø 3.50 m', new THREE.Vector3(0, 2.0, 0));
+label('Banca en arco · Jardinera norte', polar(RP, 90, 1.6)); label('Banca en arco · Jardinera sur', polar(RP, -90, 1.6));
+label('Acceso este', polar(4.3, 0, 0.3)); label('Acceso oeste', polar(4.3, 180, 0.3));
+label('Pasaje 1.20 m', polar(2.35, -45, 0.15));
 
-// Contexto: fachada del centro comercial hacia el Faro (estimado)
+// ---------- contexto: DOLLARCITY al norte (borde inclinado 17°) y pasajes del C.C. ----------
+// En planta: la esquina NO de la plaza queda a ≈2.6 m del frente de DOLLARCITY. Medidas aproximadas (digitalizado desde foto).
+const DA = 17.1 * D2R, GAP = 2.6;
+const dirE = new THREE.Vector3(Math.cos(DA), 0, -Math.sin(DA));   // a lo largo del frente
+const nS = new THREE.Vector3(Math.sin(DA), 0, Math.cos(DA));      // normal hacia la plaza
+const F0 = new THREE.Vector3(-5, 0, -5).addScaledVector(nS, -GAP);
 const bldg = new THREE.Group(); scene.add(bldg);
-const facade = new THREE.Mesh(new THREE.BoxGeometry(6, 9, 46), new THREE.MeshStandardMaterial({ color: 0x6f6a63, roughness: 0.9 }));
-facade.position.set(46, 4.5, 0); facade.receiveShadow = true; bldg.add(facade);
-const winMat = new THREE.MeshStandardMaterial({ color: 0x222833, emissive: new THREE.Color(1, 0.78, 0.5), emissiveIntensity: 0, roughness: 0.3 });
-for (let k = 0; k < 2; k++) for (let i = -4; i <= 4; i++) { const w = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.4), winMat); w.position.set(42.98, 2 + k * 4, i * 5); w.rotation.y = -Math.PI / 2; bldg.add(w); }
+bldg.position.copy(F0); bldg.rotation.y = DA;
+const DL = 34, DH = 6.5, DD = 14;
+const body = new THREE.Mesh(new THREE.BoxGeometry(DL, DH, DD), new THREE.MeshStandardMaterial({ color: 0xe9e6e0, roughness: 0.85 }));
+body.position.set(4, DH / 2, -DD / 2); body.castShadow = body.receiveShadow = true; bldg.add(body);
+const winMat = new THREE.MeshStandardMaterial({ color: 0x1f2a33, emissive: new THREE.Color(1, 0.93, 0.8), emissiveIntensity: 0, roughness: 0.15, metalness: 0.3 });
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(22, 3.0), winMat); glass.position.set(4, 1.6, 0.02); bldg.add(glass);
+for (let i = -5; i <= 6; i++) { const mul = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.0, 0.06), M.metal); mul.position.set(4 + i * 2 - 1, 1.6, 0.04); bldg.add(mul); }
+const signTex = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#0a7a3d'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = 'bold 86px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DOLLARCITY', w / 2, h / 2 + 4); });
+const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: new THREE.Color(1, 1, 1), emissiveMap: signTex, emissiveIntensity: 0, roughness: 0.5 });
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.25), signMat); sign.position.set(4, 4.2, 0.03); bldg.add(sign);
+const band = new THREE.Mesh(new THREE.BoxGeometry(DL, 0.5, 0.1), new THREE.MeshStandardMaterial({ color: 0x0a7a3d, roughness: 0.6 })); band.position.set(4, 3.35, 0.05); bldg.add(band);
+// franja de separación / circulación (rayada) entre DOLLARCITY y la plaza
+const hatchTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#f2f1ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9aa3ad'; g.lineWidth = 6; for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * w / 2, h); g.lineTo(i * w / 2 + w, 0); g.stroke(); } }, [1, 1]);
+const SEPL = 18; hatchTex.repeat.set(SEPL / 1.0, GAP / 1.0);
+const sep = flat(new THREE.PlaneGeometry(SEPL, GAP), hatchTex, 0.006, 1, 0.5);
+sep.rotation.order = 'YXZ'; sep.rotation.y = DA; sep.rotation.x = -Math.PI / 2;
+sep.position.copy(F0).addScaledVector(dirE, 5.5).addScaledVector(nS, GAP / 2); sep.position.y = 0.006;
+label('DOLLARCITY', F0.clone().addScaledVector(dirE, 4).add(new THREE.Vector3(0, 5.4, 0)));
+label('Separación / circulación ≈ 2.6 m', F0.clone().addScaledVector(dirE, 1.6).addScaledVector(nS, GAP / 2).setY(0.25));
+label('Pasajes de circulación interna', new THREE.Vector3(7.6, 0.2, 3.5));
+// otros locales (volúmenes de contexto, aproximados)
+const shopMat = new THREE.MeshStandardMaterial({ color: 0xa7b0ba, roughness: 0.9 });
+for (const [x, z, w, d, h] of [[13.5, 2, 6, 16, 4.5], [0, 13, 22, 6, 4.5], [-13.5, 4, 6, 12, 4.5]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), shopMat); b.position.set(x, h / 2, z); b.castShadow = b.receiveShadow = true; scene.add(b); }
 
 // ---------- cielo y luces ----------
 const skyU = { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() } };
@@ -309,8 +358,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), new THREE.Shad
 scene.add(sky);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1);
-sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : 2048, HQ ? 4096 : 2048);
-Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 });
+sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : isMobile ? 1024 : 2048, HQ ? 4096 : isMobile ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 80 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
 scene.add(sun); scene.add(sun.target);
 
@@ -338,16 +387,17 @@ function setMode(m) {
   M.led.color.copy(K2300).multiplyScalar(night ? 5.5 : 1.1);
   M.lens.color.copy(K3000).multiplyScalar(night ? 9 : 0.2);
   M.recess.emissiveIntensity = night ? 0.22 : 0;
-  winMat.emissiveIntensity = night ? 0.12 : 0;
+  winMat.emissiveIntensity = night ? 0.35 : 0; signMat.emissiveIntensity = night ? 0.9 : 0;
   bloom.strength = night ? 0.7 : 0.08;
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
 }
 
 const VIEWS = {
-  aerea: { p: [0, 19, 18.5], t: [0, 0, 0.6], fov: 45 },
-  bancas: { p: polar(3.75, -112, 1.5).toArray(), t: polar(6.4, -42, 0.55).toArray(), fov: 55 },
-  estacas: { p: polar(6.95, 112, 1.5).toArray(), t: polar(7.18, 90, 1.15).toArray(), fov: 55 },
-  central: { p: [4.4, 1.65, 2.9], t: [0, 0.75, 0], fov: 50 },
+  aerea: { p: [7.5, 13.5, 12.5], t: [0, 0, -1.2], fov: 45 },
+  bancas: { p: polar(2.35, -160, 1.5).toArray(), t: polar(3.2, -70, 0.5).toArray(), fov: 58 },
+  estacas: { p: polar(6.2, 12, 1.7).toArray(), t: polar(4.35, 60, 1.3).toArray(), fov: 55 },
+  central: { p: [2.9, 1.55, 2.3], t: [0, 0.7, 0], fov: 52 },
+  dollarcity: { p: [6.5, 3.4, 10.5], t: [-1, 1.6, -5.5], fov: 50 },
 };
 function setView(v) {
   let V = VIEWS[v] || VIEWS.aerea;
