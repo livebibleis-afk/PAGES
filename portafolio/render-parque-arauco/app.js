@@ -305,11 +305,22 @@ for (const s of [+1, -1]) {
     stake(polar(RP, th + dth, SOIL_H), polar(RP, th + dth * 0.15, 3.0));
   }
   for (const [th, k] of [[a + 5, 1], [b - 5, -1]]) {
-    shrub(polar(RP, th + 6 * k, SOIL_H), 0.7, 6); grassTuft(polar(RP, th + 1.5 * k, SOIL_H), 0.8);
+    shrub(polar(RP, th + 2.5 * k, SOIL_H), 0.4, 5); // arbusto reducido para dejar libre el dado D2/D4/D5/D6
     stake(polar(RP, th, SOIL_H), polar(RP, th + 6 * k, 1.8));
   }
-  grassTuft(polar(RP, s * 90, SOIL_H), 0.9); shrub(polar(RP, s * 90 + 9, SOIL_H), 0.6, 5); shrub(polar(RP, s * 90 - 9, SOIL_H), 0.6, 5);
+  shrub(polar(RP, s * 90 + 11, SOIL_H), 0.45, 5); shrub(polar(RP, s * 90 - 11, SOIL_H), 0.45, 5); // centro libre para D1/D3
   [(a + b) / 2 - 25, (a + b) / 2 + 25].forEach(th => socket(RI, -1, th));
+}
+// ---------- v5.1: dados de concreto 0.50 x 0.50 m para estructura metálica (D1–D6, ver lienzo v5.1) ----------
+// En el eje de la jardinera (r = RP), orientados según el arco; sobresalen 0.15 m sobre el jardín, con placa base de acero.
+const DADOS = [['D1', 90], ['D2', 139.1], ['D3', -90], ['D4', -139.1], ['D5', 40.9], ['D6', -40.9]];
+const DADO_TOP = SOIL_H + 0.15, dadoGeo = new THREE.BoxGeometry(0.5, DADO_TOP - SOIL_H + 0.10, 0.5), plateGeo = new THREE.BoxGeometry(0.30, 0.012, 0.30), boltGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.05, 6);
+for (const [n, th] of DADOS) {
+  const g = new THREE.Group(); g.position.copy(polar(RP, th)); g.rotation.y = th * D2R; world.add(g);
+  const c = new THREE.Mesh(dadoGeo, M.concrete); c.position.y = (DADO_TOP + SOIL_H - 0.10) / 2; c.castShadow = c.receiveShadow = true; g.add(c);
+  const pl = new THREE.Mesh(plateGeo, M.metal); pl.position.y = DADO_TOP + 0.006; pl.castShadow = true; g.add(pl);
+  for (const [bx, bz] of [[-0.11, -0.11], [0.11, -0.11], [-0.11, 0.11], [0.11, 0.11]]) { const b = new THREE.Mesh(boltGeo, M.metal); b.position.set(bx, DADO_TOP + 0.03, bz); g.add(b); }
+  { const p = polar(RP, th, DADO_TOP + 0.35); label(`${n} · dado 50×50`, p); }
 }
 buildInstances();
 label('Banca central Ø 3.50 m', new THREE.Vector3(0, 2.0, 0));
