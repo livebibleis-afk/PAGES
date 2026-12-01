@@ -197,7 +197,7 @@ hatchTex.repeat.set(18, GAP);
 const sepM = new THREE.Mesh(new THREE.PlaneGeometry(18, GAP), new THREE.MeshLambertMaterial({ map: hatchTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
 sepM.rotation.order = 'YXZ'; sepM.rotation.y = DA; sepM.rotation.x = -Math.PI / 2; sepM.position.copy(F0).addScaledVector(dirE, 5.5).addScaledVector(nS, GAP / 2); sepM.position.y = 0.006; sepM.receiveShadow = true; scene.add(sepM);
 const shopMat = new THREE.MeshLambertMaterial({ color: 0xa7b0ba });
-const SHOPS = [[13.5, 2, 6, 16, 4.5], [0, 13, 22, 6, 4.5], [-13.5, 4, 6, 12, 4.5]];
+const SHOPS = []; // sin bloques de locales de contexto (pedido de Exel): solo pasajes abiertos
 for (const [x, z, w, d, h] of SHOPS) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), shopMat); b.position.set(x, h / 2, z); b.castShadow = b.receiveShadow = true; scene.add(b); }
 
 /* ---------- Plaza Arauco: piso de adoquines 10 × 10 m ---------- */

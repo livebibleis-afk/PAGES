@@ -344,9 +344,7 @@ sep.position.copy(F0).addScaledVector(dirE, 5.5).addScaledVector(nS, GAP / 2); s
 label('DOLLARCITY', F0.clone().addScaledVector(dirE, 4).add(new THREE.Vector3(0, 5.4, 0)));
 label('Separación / circulación ≈ 2.6 m', F0.clone().addScaledVector(dirE, 1.6).addScaledVector(nS, GAP / 2).setY(0.25));
 label('Pasajes de circulación interna', new THREE.Vector3(7.6, 0.2, 3.5));
-// otros locales (volúmenes de contexto, aproximados)
-const shopMat = new THREE.MeshStandardMaterial({ color: 0xa7b0ba, roughness: 0.9 });
-for (const [x, z, w, d, h] of [[13.5, 2, 6, 16, 4.5], [0, 13, 22, 6, 4.5], [-13.5, 4, 6, 12, 4.5]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), shopMat); b.position.set(x, h / 2, z); b.castShadow = b.receiveShadow = true; scene.add(b); }
+// (sin volúmenes de locales de contexto: alrededor de la plaza solo quedan los pasajes abiertos)
 
 // ---------- cielo y luces ----------
 const skyU = { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() } };
