@@ -322,6 +322,57 @@ for (const [n, th] of DADOS) {
   for (const [bx, bz] of [[-0.11, -0.11], [0.11, -0.11], [-0.11, 0.11], [0.11, 0.11]]) { const b = new THREE.Mesh(boltGeo, M.metal); b.position.set(bx, DADO_TOP + 0.03, bz); g.add(b); }
   { const p = polar(RP, th, DADO_TOP + 0.35); label(`${n} · dado 50×50`, p); }
 }
+// ---------- v5.2: techo sol y sombra sobre los dados D1–D6 ----------
+// Columnas tubo 4"x4" gris grafito sobre la placa de cada dado; viga curva principal en el eje de la jardinera (r = RP),
+// vigas radiales en voladizo hasta r = 2.65 (sombra sobre los asientos) y borde exterior r = 4.85.
+// Cobertura: listones de madera en las bahías de los árboles y policarbonato transparente en extremos y centro.
+// Pase libre de Ø 1.50 m alrededor de cada árbol de alcorque. Medidas en layout.py (TECHO, techo_metricas()).
+const TECHO = { H: 2.90, COL: 0.10, RIN: 2.65, ROUT: 4.85, EXT: 8.9, HUECO: 0.75 };
+const roof = new THREE.Group(); world.add(roof);
+const roofMetal = new THREE.MeshStandardMaterial({ color: 0x2e3135, roughness: 0.45, metalness: 0.65, side: THREE.DoubleSide }), roofWood = new THREE.MeshStandardMaterial({ color: 0xa8713f, roughness: 0.75 }), roofGlass = new THREE.MeshStandardMaterial({ color: 0xe8f3f8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+const roofTrees = [60, 120, -60, -120].map(t => polar(RP, t, 0));
+const inHole = (r, th) => { const p = polar(r, th, 0); return roofTrees.some(q => Math.hypot(p.x - q.x, p.z - q.z) < TECHO.HUECO); };
+function freeRuns(f, lo, hi, step) { // tramos de [lo,hi] donde f(v) es falso
+  const out = []; let s = null;
+  for (let v = lo; v <= hi + 1e-9; v += step) { const h = f(Math.min(v, hi)); if (!h && s === null) s = v; if (h && s !== null) { out.push([s, v - step]); s = null; } }
+  if (s !== null) out.push([s, hi]); return out.filter(([a, b]) => b - a > step);
+}
+function roofRing(r1, h1, r2, h2, a, b, shadow = true) { const m = ring(r1, h1, r2, h2, a, b, roofMetal); m.castShadow = shadow; roof.add(m); }
+function curvedBeam(r, w, h, yb, a, b) {
+  for (const [p, q] of freeRuns(th => inHole(r, th), a, b, 0.25)) {
+    roofRing(r - w / 2, yb, r + w / 2, yb, p, q); roofRing(r - w / 2, yb + h, r + w / 2, yb + h, p, q, false);
+    roofRing(r - w / 2, yb, r - w / 2, yb + h, p, q, false); roofRing(r + w / 2, yb, r + w / 2, yb + h, p, q);
+  }
+}
+const unitBox = new THREE.BoxGeometry(1, 1, 1), _rm = new THREE.Matrix4(), _rq = new THREE.Quaternion(), _rs = new THREE.Vector3(), _ry = new THREE.Vector3(0, 1, 0);
+function radialMatrix(ra, rb, th, y, h, w) { _rq.setFromAxisAngle(_ry, th * D2R); _rs.set(rb - ra, h, w); return new THREE.Matrix4().compose(polar((ra + rb) / 2, th, y), _rq, _rs); }
+const beamMs = [], slatMs = [];
+for (const s of [1, -1]) {
+  const cs = DADOS.map(d => d[1]).filter(t => Math.sign(t) === s).sort((x, y) => x - y);
+  const a = cs[0] - TECHO.EXT, b = cs[2] + TECHO.EXT, st = (cs[1] - cs[0]) / 3;
+  const edges = [a, cs[0], cs[0] + st, cs[0] + 2 * st, cs[1], cs[1] + st, cs[1] + 2 * st, cs[2], b];
+  curvedBeam(RP, 0.10, 0.20, TECHO.H, a, b);                       // viga principal sobre columnas
+  curvedBeam(TECHO.RIN + 0.04, 0.08, 0.12, TECHO.H + 0.08, a, b);  // borde interior (sobre el pasillo)
+  curvedBeam(TECHO.ROUT - 0.04, 0.08, 0.12, TECHO.H + 0.08, a, b); // borde exterior
+  for (const th of edges) for (const [ra, rb] of freeRuns(r => inHole(r, th), TECHO.RIN, TECHO.ROUT, 0.02)) beamMs.push(radialMatrix(ra, rb, th, TECHO.H + 0.12, 0.16, 0.08));
+  for (let k = 0; k < 8; k++) {
+    const t0 = edges[k], t1 = edges[k + 1];
+    if (k === 0 || k === 3 || k === 4 || k === 7) { // policarbonato transparente
+      const g = new THREE.RingGeometry(TECHO.RIN, TECHO.ROUT, 24, 1, t0 * D2R, (t1 - t0) * D2R);
+      const m = new THREE.Mesh(g, roofGlass); m.rotation.x = -Math.PI / 2; m.position.y = TECHO.H + 0.205; m.renderOrder = 2; roof.add(m);
+    } else { // listones de madera radiales, paso ≈ 0.11 m a radio medio
+      const n = Math.max(2, Math.round((t1 - t0) * D2R * 3.75 / 0.11));
+      for (let i = 0; i < n; i++) { const th = t0 + (i + 0.5) * (t1 - t0) / n; for (const [ra, rb] of freeRuns(r => inHole(r, th), TECHO.RIN, TECHO.ROUT, 0.02)) slatMs.push(radialMatrix(ra, rb, th, TECHO.H + 0.235, 0.07, 0.045)); }
+    }
+  }
+}
+function roofInst(list, mat) { const im = new THREE.InstancedMesh(unitBox, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; im.receiveShadow = true; roof.add(im); return im; }
+roofInst(beamMs, roofMetal); roofInst(slatMs, roofWood);
+for (const q of roofTrees) { const c = new THREE.Mesh(new THREE.TorusGeometry(TECHO.HUECO, 0.04, 4, 32), roofMetal); c.rotation.x = Math.PI / 2; c.position.set(q.x, TECHO.H + 0.14, q.z); roof.add(c); } // aro de pase de árbol
+for (const [n, th] of DADOS) { // columnas sobre la placa del dado
+  const y0 = DADO_TOP + 0.012, c = new THREE.Mesh(unitBox, roofMetal); c.scale.set(TECHO.COL, TECHO.H - y0, TECHO.COL);
+  c.position.copy(polar(RP, th, (y0 + TECHO.H) / 2)); c.rotation.y = th * D2R; c.castShadow = c.receiveShadow = true; roof.add(c);
+}
 buildInstances();
 label('Banca central Ø 3.50 m', new THREE.Vector3(0, 2.0, 0));
 label('Banca en arco · Jardinera norte', polar(RP, 90, 1.6)); label('Banca en arco · Jardinera sur', polar(RP, -90, 1.6));
@@ -407,6 +458,7 @@ const VIEWS = {
   estacas: { p: polar(6.2, 12, 1.7).toArray(), t: polar(4.35, 60, 1.3).toArray(), fov: 55 },
   central: { p: [2.9, 1.55, 2.3], t: [0, 0.7, 0], fov: 52 },
   dollarcity: { p: [6.5, 3.4, 10.5], t: [-1, 1.6, -5.5], fov: 50 },
+  techo: { p: polar(2.3, 62, 1.6).toArray(), t: polar(3.6, 118, 2.3).toArray(), fov: 62 },
 };
 function setView(v) {
   let V = VIEWS[v] || VIEWS.aerea;
@@ -426,6 +478,13 @@ const panel = document.getElementById('panel'), menuBtn = document.getElementByI
 function setPanel(open) { panel.hidden = !open; menuBtn.classList.toggle('on', open); menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.setAttribute('aria-label', open ? 'Ocultar controles' : 'Mostrar controles'); }
 menuBtn.addEventListener('click', e => { e.preventDefault(); setPanel(panel.hidden); });
 setPanel(Q.get('panel') === '1');
+// techo sol y sombra: activo por defecto (?techo=0 lo apaga)
+let roofOn = Q.get('techo') !== '0';
+const btnRoof = document.getElementById('btnRoof');
+function applyRoof() { roof.visible = roofOn; btnRoof.classList.toggle('on', roofOn); }
+btnRoof.onclick = () => { roofOn = !roofOn; applyRoof(); };
+applyRoof();
+window.__roof = () => roof.visible;
 const info = document.getElementById('info');
 document.getElementById('btnInfo').onclick = () => info.hidden = !info.hidden;
 document.getElementById('closeInfo').onclick = () => info.hidden = true;
