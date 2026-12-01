@@ -12,14 +12,16 @@
 </head>
 <body>
 <div id="app"></div>
+<button id="menuBtn" aria-label="Mostrar controles" aria-expanded="false" aria-controls="panel">⚙</button>
 <div id="ui">
+ <div id="panel" hidden>
   <header>
     <h1>Plaza Arauco · 10 x 10 m (100 m²)</h1>
     <p>MegaPlaza Minka · frente a DOLLARCITY · render 3D</p>
   </header>
   <div class="row" id="modes">
-    <button data-mode="noche" class="on">🌙 Noche</button>
-    <button data-mode="dia">☀️ Día</button>
+    <button data-mode="dia" class="on">☀️ Día</button>
+    <button data-mode="noche">🌙 Noche</button>
   </div>
   <div class="row" id="views">
     <button data-view="aerea">Vista aérea</button>
@@ -29,10 +31,11 @@
     <button data-view="dollarcity">Dollarcity</button>
   </div>
   <div class="row">
-    <button id="btnLabels" class="on">🏷️ Etiquetas</button>
+    <button id="btnLabels">🏷️ Etiquetas</button>
     <button id="btnInfo">ℹ️ Datos</button>
     <a class="btn plan" href="plano/">📄 Ver plano SVG</a>
   </div>
+ </div>
 </div>
 <div id="info" hidden>
   <button id="closeInfo" aria-label="Cerrar">✕</button>

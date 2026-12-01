@@ -406,14 +406,19 @@ function setView(v) {
 }
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.view));
-let showLabels = Q.get('labels') !== '0';
+let showLabels = Q.get('labels') === '1';   // etiquetas ocultas por defecto
 const btnL = document.getElementById('btnLabels');
 function applyLabels() { labels.forEach(l => l.visible = showLabels); btnL.classList.toggle('on', showLabels); }
 btnL.onclick = () => { showLabels = !showLabels; applyLabels(); };
+// panel de controles oculto por defecto; se abre con el botón ⚙
+const panel = document.getElementById('panel'), menuBtn = document.getElementById('menuBtn');
+function setPanel(open) { panel.hidden = !open; menuBtn.classList.toggle('on', open); menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.setAttribute('aria-label', open ? 'Ocultar controles' : 'Mostrar controles'); }
+menuBtn.addEventListener('click', e => { e.preventDefault(); setPanel(panel.hidden); });
+setPanel(Q.get('panel') === '1');
 const info = document.getElementById('info');
 document.getElementById('btnInfo').onclick = () => info.hidden = !info.hidden;
 document.getElementById('closeInfo').onclick = () => info.hidden = true;
-setMode(Q.get('mode') === 'dia' ? 'dia' : 'noche'); setView(Q.get('view') || 'aerea'); applyLabels();
+setMode(Q.get('mode') === 'noche' ? 'noche' : 'dia'); /* día por defecto */ setView(Q.get('view') || 'aerea'); applyLabels();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
