@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16324a">
+<link rel="icon" href="data:,">
+<title>Fly – Exel</title>
+<meta name="description" content="Fly – Exel: simulador pixel de vuelo sobre la Plaza Minka, Parque Arauco (Lima). Sin motor 3D.">
+<style>
+html,body{margin:0;height:100%;background:#16324a;color:#f4f1ea;font-family:ui-monospace,monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:-moz-crisp-edges;image-rendering:pixelated;image-rendering:crisp-edges;background:#7eb0df}
+#tl{position:fixed;z-index:3;left:calc(10px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));text-shadow:0 1px 0 #000,0 2px 6px #000a;pointer-events:none;max-width:70%}
+#tl strong{display:block;font-size:15px;letter-spacing:.02em}
+#tl em{display:block;font-style:normal;font-size:10px;opacity:.78;margin-top:1px}
+#tl span{display:block;margin-top:3px;font-size:10px;color:#ffd39a}
+#cam{position:fixed;z-index:4;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));min-width:48px;height:44px;padding:0 12px;border-radius:22px;border:1px solid #fff4;background:#0b111ccc;color:#fff;font:700 11px/1 ui-monospace,monospace;letter-spacing:.08em;cursor:pointer}
+#hint{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 16px);box-sizing:border-box;margin:0;text-align:center;font:600 10px/1.35 ui-monospace,monospace;color:#f4f1ea;background:#0b111ccc;border:1px solid #ffd39a33;border-radius:10px;padding:7px 10px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tl"><strong>Fly – Exel</strong><em>inspirado en ui8 Fly</em><span>Plaza Minka · <b id="vn">PERSECUCIÓN</b></span></div>
+<button id="cam" type="button" aria-label="Cambiar vista">VISTA</button>
+<p id="hint">MUEVE PARA DIRIGIR · CLIC PARA GIRAR · MANTÉN PARA PROPULSAR · ESPACIO PARA CAMBIAR VISTA</p>
+<script>
+'use strict';
+/* Vuelo pixel sobre la Plaza Minka (Parque Arauco, Lima).
+   Planta tomada del recorrido: banca central Ø ~6.4 m, arcos RI 6.15 / RO 8.20,
+   patio 10×10 m al oeste, fachada del centro comercial al este.
+   Suelo = mapa de altura pintado una vez. Vista en perspectiva = columnas raycast (sin polígonos). */
+const D2R = Math.PI / 180, TAU = Math.PI * 2;
+const qs = new URLSearchParams(location.search);
+const RES = 0.34, X0 = -64, Z0 = -56, NX = 400, NZ = 330;
+const COL = new Uint32Array(NX * NZ), HGT = new Uint8Array(NX * NZ), MAT = new Uint8Array(NX * NZ);
+const pol = (r, th) => [r * Math.cos(th * D2R), -r * Math.sin(th * D2R)];
+function hash(i, j) {
+  let n = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function put(i, j, h, col, mat, force) {
+  if (i < 0 || j < 0 || i >= NX || j >= NZ) return;
+  const k = j * NX + i, hh = Math.min(255, h * 16 | 0);
+  if (force || hh >= HGT[k]) { HGT[k] = hh; COL[k] = col; MAT[k] = mat || 0; }
+}
+function disc(cx, cz, r, h, col, mat) {
+  const i0 = (cx - r - X0) / RES | 0, i1 = (cx + r - X0) / RES | 0;
+  const j0 = (cz - r - Z0) / RES | 0, j1 = (cz + r - Z0) / RES | 0, r2 = r * r;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, dx = x - cx, dz = z - cz;
+    if (dx * dx + dz * dz <= r2) put(i, j, h, col, mat, true);
+  }
+}
+function cone(cx, cz, H, R, col) {
+  const i0 = (cx - R - X0) / RES | 0, i1 = (cx + R - X0) / RES | 0;
+  const j0 = (cz - R - Z0) / RES | 0, j1 = (cz + R - Z0) / RES | 0;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, d = Math.hypot(x - cx, z - cz);
+    if (d > R) continue;
+    const hh = H * (1 - d / R);
+    const n = hash(i, j);
+    const base = col;
+    const rr = Math.min(255, ((base >> 16) & 255) * (0.85 + n * 0.3) | 0);
+    const gg = Math.min(255, ((base >> 8) & 255) * (0.85 + n * 0.3) | 0);
+    const bb = Math.min(255, (base & 255) * (0.85 + n * 0.3) | 0);
+    put(i, j, hh, (rr << 16) | (gg << 8) | bb, 0, false);
+  }
+}
+function inArc(x, z, a, b) {
+  const th = Math.atan2(-z, x) / D2R;
+  const d = (th - a + 720) % 360, s = (b - a + 720) % 360;
+  return d <= s;
+}
+function bake() {
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const n = hash(i >> 2, j >> 2);
+    const r = 52 + (n * 22 | 0), g = 118 + (n * 40 | 0), b = 44 + (n * 14 | 0);
+    put(i, j, 0, (r << 16) | (g << 8) | b, 0, true);
+  }
+  /* adoquín circular Ø ~26 m */
+  {
+    const R = 13.05, i0 = (-R - X0) / RES | 0, i1 = (R - X0) / RES | 0, j0 = (-R - Z0) / RES | 0, j1 = (R - Z0) / RES | 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, d = Math.hypot(x, z);
+      if (d > R) continue;
+      const n = hash(i * 2, j * 2), v = (((i + ((j & 1) << 1)) & 2) ? 198 : 184) + (n * 14 | 0);
+      put(i, j, 0.04, (v << 16) | ((v - 5) << 8) | (v - 12), 0, true);
+    }
+  }
+  /* anillo oscuro y sardinel */
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, d = Math.hypot(x, z);
+    if (d > 3.5 && d < 3.95) put(i, j, 0.06, 0x6e6962, 0, true);
+    if (d > 12.95 && d < 13.6) put(i, j, 0.22, 0xe4ded4, 0, true);
+  }
+  /* patio 10×10 al oeste (PX=-21) + sendero + rosa */
+  const PX = -21;
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES;
+    const lx = x - PX, lz = z;
+    if (Math.abs(lx) < 5 && Math.abs(lz) < 5) {
+      const edge = Math.max(Math.abs(lx), Math.abs(lz)) > 4.5;
+      let col;
+      if (edge) col = ((Math.abs(lx) * 3 + Math.abs(lz) * 3) | 0) & 1 ? 0xa8583a : 0x3e3e40;
+      else {
+        const k = (i + j) & 3, v = k < 2 ? 168 : 150;
+        col = (v << 16) | ((v - 4) << 8) | (v - 8);
+      }
+      const dx = x - PX, dz = z, rd = Math.hypot(dx, dz);
+      if (rd < 1.62) {
+        const a = Math.atan2(dz, dx), sec = (a + Math.PI) / (Math.PI / 4);
+        const frac = Math.abs((sec % 1) - .5), reach = (sec | 0) & 1 ? .72 : 1.15;
+        if (rd < .16) col = 0xc4704c;
+        else if (rd > 1.38 && rd < 1.55) col = 0xa8583a;
+        else if (rd > 1.22 && rd <= 1.38) col = 0x3e3e40;
+        else if (rd < reach && frac < .16) col = (sec | 0) & 1 ? 0x59595b : 0xc4704c;
+      }
+      put(i, j, 0.05, col, 0, true);
+    }
+    if (x > -16.15 && x < -13.15 && Math.abs(z) < 1.2) {
+      const v = 176 + (hash(i, j) * 12 | 0);
+      put(i, j, 0.05, (v << 16) | ((v - 4) << 8) | (v - 10), 0, true);
+    }
+  }
+  /* jardinera central y banca circular */
+  disc(0, 0, 2.15, 0.5, 0x2d6a2a, 0);
+  paintBench(2.4, 1, 0, 360, true);
+  /* bancas dobles en arco: norte 20°–160°, sur −160°–−20°. Huecos al este (Faro) y al oeste. */
+  for (const [a, b] of [[20, 160], [-160, -20]]) {
+    paintSoil(a, b);
+    paintBench(6.15, -1, a, b, false);
+    paintBench(8.2, 1, a, b, false);
+    for (const th of [a + 32, a + 70, a + 108]) {
+      const p = pol(7.175, th);
+      cone(p[0], p[1], 4.5 + hash(th | 0, 3) * 0.6, 1.22, 0x2f8a34);
+    }
+    for (const th of [a + 8, b - 8]) {
+      const p = pol(7.175, th);
+      cone(p[0], p[1], 2.5, 0.85, 0x3c9440);
+    }
+  }
+  ledRing(3.22, 3.58, 0, 360, true);
+  ledRing(5.05, 5.42, 20, 160, false); ledRing(5.05, 5.42, -160, -20, false);
+  ledRing(8.95, 9.35, 20, 160, false); ledRing(8.95, 9.35, -160, -20, false);
+  cone(0, 0, 3.3, 1.28, 0x36a03c);
+  for (let i = 0; i < 10; i++) {
+    const th = i * 36 + 18;
+    if (Math.abs(((th + 540) % 360) - 180) > 150) continue;
+    const p = pol(17.2 + (i % 3) * 0.9, th);
+    cone(p[0], p[1], 5.2 + (i % 3) * 0.45, 1.45, 0x2a7a30);
+  }
+  for (let i = 0; i < 14; i++) {
+    const th = i * (360 / 14) + 6;
+    if (Math.abs(((th + 180) % 360) - 180) < 22) continue;
+    const p = pol(14.4, th);
+    cone(p[0], p[1], 1.15, 0.7, 0x3f9444);
+  }
+  /* fachada del centro comercial, al este */
+  {
+    const i0 = (43 - X0) / RES | 0, i1 = (49 - X0) / RES | 0, j0 = (-23 - Z0) / RES | 0, j1 = (23 - Z0) / RES | 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) put(i, j, 9, 0xb4aea3, 1, false);
+  }
+  /* sombras hacia el sureste (sol del noroeste, como el día del recorrido) */
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const k = j * NX + i;
+    if (MAT[k] === 2) continue;
+    const h = HGT[k] / 16;
+    let sh = 1;
+    for (let n = 1; n <= 8; n++) {
+      const i2 = i - n, j2 = j - n;
+      if (i2 < 0 || j2 < 0) break;
+      const dh = HGT[j2 * NX + i2] / 16 - h;
+      if (dh > 0.45 && n < dh * 1.35 + 1.2) sh = 0.72;
+    }
+    if (sh < 1) {
+      const c = COL[k];
+      COL[k] = ((c >> 16) * sh | 0) << 16 | (((c >> 8) & 255) * sh | 0) << 8 | ((c & 255) * sh | 0);
+    }
+  }
+  function paintSoil(a, b) {
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, d = Math.hypot(x, z);
+      if (d > 6.32 && d < 8.02 && inArc(x, z, a, b)) {
+        const n = hash(i, j);
+        put(i, j, 0.5, ((40 + n * 20 | 0) << 16) | ((90 + n * 40 | 0) << 8) | (36 + n * 10 | 0), 0, true);
+      }
+    }
+  }
+  function paintBench(rW, dir, a, b, full) {
+    const rMin = Math.min(rW, rW + dir * 0.82) - 0.15, rMax = Math.max(rW, rW + dir * 0.82) + 0.15;
+    const i0 = (-rMax - X0) / RES | 0, i1 = (rMax - X0) / RES | 0, j0 = (-rMax - Z0) / RES | 0, j1 = (rMax - Z0) / RES | 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, d = Math.hypot(x, z);
+      if (d < rMin || d > rMax) continue;
+      if (!full && !inArc(x, z, a, b)) continue;
+      const u = (d - rW) / dir / 0.8;
+      if (u < -0.04 || u > 1.04) continue;
+      const th = Math.atan2(-z, x);
+      if (u < 0.12) put(i, j, 1.05, 0x8e8980, 0, true);
+      else {
+        const wood = ((u * 8 + th * 6) | 0) & 1 ? 0x9a6236 : 0x7c4e2c;
+        put(i, j, 0.9 - u * 0.48, wood, 0, true);
+      }
+    }
+  }
+  function ledRing(r0, r1, a, b, full) {
+    const i0 = (-r1 - X0) / RES | 0, i1 = (r1 - X0) / RES | 0, j0 = (-r1 - Z0) / RES | 0, j1 = (r1 - Z0) / RES | 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = X0 + (i + .5) * RES, z = Z0 + (j + .5) * RES, d = Math.hypot(x, z);
+      if (d < r0 || d > r1) continue;
+      if (!full && !inArc(x, z, a, b)) continue;
+      put(i, j, 1.12, 0xff7a28, 2, true);
+    }
+  }
+}
+bake();
+
+const NAMES = ['CENITAL', 'PERSECUCIÓN', 'CABINA'];
+const c = document.getElementById('c');
+const ctx = c.getContext('2d', { alpha: false });
+const off = document.createElement('canvas');
+const octx = off.getContext('2d', { alpha: false });
+ctx.imageSmoothingEnabled = false; octx.imageSmoothingEnabled = false;
+const vn = document.getElementById('vn');
+let W = 160, H = 100, img, data, topY, f = 100;
+let jx = -28, jz = 0, alt = 12, yaw = 0, pitch = 0, bank = 0, spin = 0, speed = 11;
+let view = qs.has('v') ? ((+qs.get('v') % 3) + 3) % 3 : 1;
+let steerX = 0, steerY = 0, boosting = false, down = false, downAt = 0, downX = 0, downY = 0;
+let touchMode = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+let sawTouch = false, tId = null;
+const paused = qs.has('p');
+const trails = [];
+for (let i = 1; i <= 12; i++) {
+  trails.push({ x: -28 - i * .55, y: 12, z: -.45, life: 1 - i * .07 });
+  trails.push({ x: -28 - i * .55, y: 12, z: .45, life: 1 - i * .07 });
+}
+const clouds = Array.from({ length: 7 }, (_, i) => ({
+  x: -50 + i * 18, z: ((i * 17) % 36) - 18, y: 24 + (i % 3) * 3.5,
+  rx: 6.5 + (i % 3) * 2.2, rz: 3.2 + (i % 2) * 1.4
+}));
+vn.textContent = NAMES[view];
+
+function resize() {
+  let pix = Math.max(3, Math.min(innerWidth, innerHeight) / 150 | 0);
+  if (innerWidth / pix > 260) pix = Math.ceil(innerWidth / 260);
+  W = Math.max(96, innerWidth / pix | 0);
+  H = Math.max(72, innerHeight / pix | 0);
+  c.width = off.width = W; c.height = off.height = H;
+  c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
+  img = octx.createImageData(W, H); data = img.data; topY = new Int16Array(W);
+}
+let SH = 0, SC = 0, SM = 0;
+function at(x, z) {
+  const i = (x - X0) / RES | 0, j = (z - Z0) / RES | 0;
+  if (i < 0 || j < 0 || i >= NX || j >= NZ) { SH = 0; SC = 0x4a7c36; SM = 0; return; }
+  const k = j * NX + i; SH = HGT[k] / 16; SC = COL[k]; SM = MAT[k];
+}
+function facade(wy, wz) {
+  const story = wy % 4.15, pier = Math.abs((wz + 23) % 5.1) < 0.55;
+  const win = wy > 0.7 && wy < 8.3 && story > 1.15 && story < 2.75 && !pier;
+  return win ? 0xd5e6f6 : 0x8c877e;
+}
+function fogMix(col, dist, sh) {
+  let r = ((col >> 16) & 255) * sh, g = ((col >> 8) & 255) * sh, b = (col & 255) * sh;
+  const t = dist < 14 ? 0 : Math.min(0.86, (dist - 14) / 62);
+  r += (196 - r) * t; g += (214 - g) * t; b += (226 - b) * t;
+  return [r | 0, g | 0, b | 0];
+}
+
+const GL = {
+  '0': [7, 5, 5, 5, 7], '1': [2, 2, 2, 2, 2], '2': [7, 1, 7, 4, 7], '3': [7, 1, 7, 1, 7], '4': [5, 5, 7, 1, 1],
+  '5': [7, 4, 7, 1, 7], '6': [7, 4, 7, 5, 7], '7': [7, 1, 1, 1, 1], '8': [7, 5, 7, 5, 7], '9': [7, 5, 7, 1, 7],
+  A: [2, 5, 7, 5, 5], L: [4, 4, 4, 4, 7], T: [7, 2, 2, 2, 2], V: [5, 5, 5, 5, 2],
+  E: [7, 4, 7, 4, 7], N: [5, 7, 7, 5, 5], S: [7, 4, 7, 1, 7], O: [7, 5, 5, 5, 7], ' ': [0, 0, 0, 0, 0]
+};
+function text(s, x, y, col) {
+  ctx.fillStyle = col;
+  let cx = x;
+  for (const ch of s) {
+    if (ch === 'N') {
+      const g = [9, 13, 11, 9, 9];
+      for (let r = 0; r < 5; r++) for (let b = 0; b < 4; b++) if (g[r] & (8 >> b)) ctx.fillRect(cx + b * 2, y + r * 2, 2, 2);
+      cx += 10; continue;
+    }
+    const g = GL[ch] || GL[' '];
+    for (let r = 0; r < 5; r++) for (let b = 0; b < 3; b++) if (g[r] & (4 >> b)) ctx.fillRect(cx + b * 2, y + r * 2, 2, 2);
+    cx += 8;
+  }
+}
+function textO(s, x, y, col) { text(s, x + 1, y + 1, '#000'); text(s, x, y, col); }
+
+function cycle() { view = (view + 1) % 3; vn.textContent = NAMES[view]; }
+document.getElementById('cam').onclick = e => { e.stopPropagation(); cycle(); };
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) cycle(); }
+});
+addEventListener('contextmenu', e => e.preventDefault());
+function arm(x, y) { down = true; downAt = performance.now(); downX = x; downY = y; }
+function release(x, y) {
+  if (!down) return;
+  const dt = performance.now() - downAt, moved = Math.hypot(x - downX, y - downY);
+  down = false; boosting = false;
+  if (dt < 230 && moved < (touchMode ? 16 : 9) && spin === 0) spin = 0.001;
+}
+addEventListener('mousemove', e => {
+  if (touchMode) return;
+  steerX = Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 2.15));
+  steerY = Math.max(-1, Math.min(1, (e.clientY / innerHeight - .5) * 2.15));
+});
+addEventListener('mousedown', e => {
+  if (sawTouch || e.button !== 0 || e.target.closest('button')) return;
+  arm(e.clientX, e.clientY);
+});
+addEventListener('mouseup', e => { if (!sawTouch) release(e.clientX, e.clientY); });
+addEventListener('touchstart', e => {
+  sawTouch = true; touchMode = true;
+  if (e.target.closest('button')) return;
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  if (tId === null) { tId = t.identifier; arm(t.clientX, t.clientY); }
+}, { passive: false });
+addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) if (t.identifier === tId) {
+    steerX = Math.max(-1, Math.min(1, (t.clientX - downX) / 88));
+    steerY = Math.max(-1, Math.min(1, (t.clientY - downY) / 88));
+  }
+}, { passive: false });
+function endTouch(e) {
+  for (const t of e.changedTouches) if (t.identifier === tId) {
+    release(t.clientX, t.clientY); tId = null; steerX = steerY = 0;
+  }
+}
+addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
+addEventListener('blur', () => { down = false; boosting = false; steerX = steerY = 0; });
+
+function project(wx, wy, wz, cam) {
+  const dx = wx - cam.x, dy = wy - cam.y, dz = wz - cam.z;
+  const cyaw = Math.cos(cam.yaw), syaw = Math.sin(cam.yaw);
+  const lx = dx * -syaw + dz * cyaw, lz = dx * cyaw + dz * syaw;
+  if (lz < 0.35) return null;
+  let x = W / 2 + lx / lz * cam.f, y = H / 2 + cam.pitch * cam.f - dy / lz * cam.f;
+  if (cam.roll) {
+    const dxs = x - W / 2, dys = y - H / 2, cr = Math.cos(cam.roll), sr = Math.sin(cam.roll);
+    x = W / 2 + dxs * cr - dys * sr; y = H / 2 + dxs * sr + dys * cr;
+  }
+  return { x, y, z: lz };
+}
+function jetSprite(cx, cy, rot, sc) {
+  ctx.save();
+  ctx.translate(cx | 0, cy | 0); ctx.rotate(rot); ctx.scale(sc, sc);
+  ctx.fillStyle = '#16325a';
+  ctx.fillRect(-2, -8, 4, 16);
+  ctx.fillRect(-11, -2, 22, 4);
+  ctx.fillRect(-5, 5, 10, 2);
+  ctx.fillRect(-1, -10, 2, 3);
+  ctx.fillStyle = '#f0580e';
+  ctx.fillRect(-12, -2, 2, 4); ctx.fillRect(10, -2, 2, 4);
+  ctx.fillRect(-2, 6, 1, 2); ctx.fillRect(1, 6, 1, 2);
+  ctx.fillStyle = '#1e8ca0';
+  ctx.fillRect(-1, -4, 2, 3);
+  if (boosting) {
+    ctx.fillStyle = '#ffe08a'; ctx.fillRect(-2, 8, 2, 5); ctx.fillRect(1, 8, 2, 4);
+    ctx.fillStyle = '#f0580e'; ctx.fillRect(-1, 8, 2, 3);
+  }
+  ctx.restore();
+}
+function drawTrails(cam) {
+  for (const t of trails) {
+    const p = project(t.x, t.y, t.z, cam);
+    if (!p || p.x < 0 || p.y < 0 || p.x >= W || p.y >= H) continue;
+    ctx.globalAlpha = Math.max(0, t.life) * 0.85;
+    ctx.fillStyle = '#f4f7fb';
+    const s = p.z < 10 ? 2 : 1;
+    ctx.fillRect(p.x | 0, p.y | 0, s, s);
+  }
+  ctx.globalAlpha = 1;
+}
+function shadowStamp(cam) {
+  at(jx, jz);
+  const p = project(jx, SH + 0.08, jz, cam);
+  if (!p) return;
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath();
+  const rx = Math.max(2, 10 - p.z * 0.35), ry = rx * 0.45;
+  ctx.ellipse(p.x, p.y, rx, ry, cam.yaw, 0, TAU);
+  ctx.fill();
+}
+function renderPersp(cam) {
+  cam.f = (W * .5) / Math.tan(cam.fov * .5); f = cam.f;
+  const hor = H * .5 + cam.pitch * cam.f;
+  for (let y = 0; y < H; y++) {
+    const t = hor <= 2 ? 1 : Math.min(1, Math.max(0, y / hor));
+    const r = 62 + (210 - 62) * t | 0, g = 120 + (230 - 120) * t | 0, b = 196 + (246 - 196) * t | 0;
+    let i = y * W * 4;
+    for (let x = 0; x < W; x++, i += 4) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; }
+  }
+  const sun = project(cam.x + 90, cam.y + 120, cam.z + 50, { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, roll: 0, f: cam.f });
+  if (sun) {
+    const R = 7;
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+      if (x * x + y * y > R * R) continue;
+      const px = sun.x + x | 0, py = sun.y + y | 0;
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const i = (py * W + px) * 4, k = 1 - Math.sqrt(x * x + y * y) / R;
+      data[i] = Math.min(255, data[i] + 180 * k);
+      data[i + 1] = Math.min(255, data[i + 1] + 150 * k);
+      data[i + 2] = Math.min(255, data[i + 2] + 60 * k);
+    }
+  }
+  topY.fill(H);
+  const cyaw = Math.cos(cam.yaw), syaw = Math.sin(cam.yaw);
+  for (let x = 0; x < W; x++) {
+    const ang = (x / W - .5) * cam.fov, ca = Math.cos(ang), sa = Math.sin(ang);
+    const dx = cyaw * ca - syaw * sa, dz = syaw * ca + cyaw * sa;
+    let yDraw = H, dist = 0.45;
+    while (dist < 82 && yDraw > 0) {
+      const wx = cam.x + dx * dist, wz = cam.z + dz * dist;
+      at(wx, wz);
+      const h = SH, col0 = SC, mat = SM;
+      const sy = (hor - (h - cam.y) * cam.f / dist) | 0;
+      if (sy < yDraw) {
+        const top = sy < 0 ? 0 : sy;
+        at(wx - RES, wz - RES); const slope = Math.max(.72, Math.min(1.22, 1 + (h - SH) * .4));
+        const wall = yDraw - top > 2;
+        for (let y = top; y < yDraw; y++) {
+          const onRoof = !wall || y === top;
+          const wy = cam.y + (hor - y) * dist / cam.f;
+          const col = mat === 1 && !onRoof ? facade(wy, wz) : col0;
+          const sh = (onRoof ? 1.05 : 0.62) * slope;
+          const rgb = fogMix(col, dist, sh);
+          const i = (y * W + x) * 4;
+          data[i] = rgb[0]; data[i + 1] = rgb[1]; data[i + 2] = rgb[2]; data[i + 3] = 255;
+        }
+        yDraw = top;
+      }
+      dist += Math.max(RES * .8, dist * .014);
+    }
+    topY[x] = yDraw;
+  }
+  for (const cl of clouds) {
+    const p = project(cl.x, cl.y, cl.z, { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, roll: 0, f: cam.f });
+    if (!p || p.z > 90) continue;
+    const rx = cl.rx / p.z * cam.f, ry = cl.rz / p.z * cam.f * .72;
+    if (rx > 90 || rx < 2) continue;
+    for (let y = -ry | 0; y <= ry; y++) for (let x = -rx | 0; x <= rx; x++) {
+      const u = x / rx, v = y / ry, d2 = u * u + v * v;
+      if (d2 > 1) continue;
+      if (d2 > .45 && ((x + y) & 1)) continue;
+      const px = p.x + x | 0, py = p.y + y | 0;
+      if (px < 0 || py < 0 || px >= W || py >= H || py >= topY[px]) continue;
+      const i = (py * W + px) * 4, a = d2 > .45 ? .45 : .72;
+      data[i] = data[i] * (1 - a) + 255 * a;
+      data[i + 1] = data[i + 1] * (1 - a) + 255 * a;
+      data[i + 2] = data[i + 2] * (1 - a) + 255 * a;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.fillStyle = '#8eb6de'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(cam.roll); ctx.drawImage(off, -W / 2, -H / 2); ctx.restore();
+}
+let topMpp = .4, topOx = 0, topOz = 0, topFx = 1, topFz = 0, topRx = 0, topRz = 1;
+function topXY(wx, wz) {
+  const dx = wx - topOx, dz = wz - topOz;
+  return [W * .5 + (dx * topRx + dz * topRz) / topMpp, H * .5 - (dx * topFx + dz * topFz) / topMpp];
+}
+function renderTop() {
+  topMpp = 0.32 + alt * 0.012;
+  topFx = Math.cos(yaw); topFz = Math.sin(yaw); topRx = -topFz; topRz = topFx;
+  const lead = Math.min(20, H * topMpp * .32);
+  topOx = jx + topFx * lead; topOz = jz + topFz * lead;
+  const mpp = topMpp, fx = topFx, fz = topFz, rx = topRx, rz = topRz;
+  for (let y = 0; y < H; y++) {
+    const sy = (H * .5 - y) * mpp;
+    for (let x = 0; x < W; x++) {
+      const sx = (x - W * .5) * mpp;
+      const wx = topOx + rx * sx + fx * sy, wz = topOz + rz * sx + fz * sy;
+      at(wx, wz);
+      const h = SH;
+      at(wx - RES, wz - RES);
+      const light = h > SH + .25 ? 1.16 : h + .25 < SH ? .8 : 1;
+      let r = ((SC >> 16) & 255) * light, g = ((SC >> 8) & 255) * light, b = (SC & 255) * light;
+      const edge = Math.min(1, Math.hypot(x - W * .5, y - H * .5) / (Math.min(W, H) * .72));
+      const vg = edge * edge * .28;
+      r += (140 - r) * vg; g += (186 - g) * vg; b += (220 - b) * vg;
+      const i = (y * W + x) * 4;
+      data[i] = r | 0; data[i + 1] = g | 0; data[i + 2] = b | 0; data[i + 3] = 255;
+    }
+  }
+  for (const cl of clouds) {
+    const [cx, cy] = topXY(cl.x, cl.z);
+    const rxp = cl.rx / mpp, ryp = cl.rz / mpp;
+    for (let y = -ryp | 0; y <= ryp; y++) for (let x = -rxp | 0; x <= rxp; x++) {
+      const u = x / rxp, v = y / ryp;
+      if (u * u + v * v > 1 || ((x + y) & 1)) continue;
+      const px = cx + x | 0, py = cy + y | 0;
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const i = (py * W + px) * 4;
+      data[i] = data[i] * .72 + 255 * .28; data[i + 1] = data[i + 1] * .72 + 255 * .28; data[i + 2] = data[i + 2] * .72 + 255 * .28;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.drawImage(off, 0, 0);
+}
+function hud(roll) {
+  ctx.fillStyle = '#0c1830';
+  ctx.fillRect(0, 0, W, 2); ctx.fillRect(0, 0, 2, H); ctx.fillRect(W - 2, 0, 2, H); ctx.fillRect(0, H - 7, W, 7);
+  ctx.fillStyle = '#f0580e'; ctx.fillRect(0, H - 7, W, 1);
+  const cx = W >> 1, cy = H >> 1;
+  ctx.fillStyle = '#f4f1ea';
+  ctx.fillRect(cx - 6, cy, 4, 1); ctx.fillRect(cx + 3, cy, 4, 1);
+  ctx.fillRect(cx, cy - 6, 1, 4); ctx.fillRect(cx, cy + 3, 1, 4);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(cx - 18, H - 34, 36, 22); ctx.clip();
+  ctx.translate(cx, H - 23); ctx.rotate(-roll);
+  const py = pitch * 14;
+  ctx.fillStyle = '#5c97d4'; ctx.fillRect(-28, -36 + py, 56, 36);
+  ctx.fillStyle = '#6d8a48'; ctx.fillRect(-28, py, 56, 36);
+  ctx.fillStyle = '#fff'; ctx.fillRect(-20, py, 40, 1);
+  ctx.restore();
+  ctx.fillStyle = '#f0580e';
+  ctx.fillRect(cx - 14, H - 23, 8, 1); ctx.fillRect(cx + 6, H - 23, 8, 1); ctx.fillRect(cx - 1, H - 24, 2, 2);
+  const altS = String(Math.max(0, alt | 0)).padStart(3, ' ');
+  const velS = String(Math.max(0, speed * 3.6 | 0));
+  textO('ALT', 6, H - 30, '#9ec8ff'); textO(altS, 6, H - 18, '#fff');
+  textO('VEL', W - 8 - 24, H - 30, '#ffb27a'); textO(velS, W - 8 - velS.length * 8, H - 18, '#fff');
+  ctx.fillStyle = '#fff';
+  for (let deg = -180; deg < 540; deg += 15) {
+    let d = deg * D2R - yaw; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+    const sx = cx + d * 36;
+    if (sx < 4 || sx > W - 4) continue;
+    if (deg % 90 === 0) {
+      const lab = ['E', 'S', 'O', 'N'][((deg % 360) + 360) % 360 / 90 | 0];
+      textO(lab, sx - 3, 4, '#fff');
+    } else ctx.fillRect(sx | 0, 8, 1, deg % 45 === 0 ? 4 : 2);
+  }
+}
+
+let last = performance.now(), acc = 0, emitAt = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
+  if (!paused && !document.hidden) {
+    if (Math.abs(steerX) < .05) steerX = 0;
+    if (Math.abs(steerY) < .05) steerY = 0;
+    if (down && now - downAt > 160) boosting = true;
+    const targetPitch = steerY * .62 - .12;
+    pitch += (targetPitch - pitch) * Math.min(1, dt * 3.2);
+    bank += (steerX * .95 - bank) * Math.min(1, dt * 5);
+    yaw += steerX * dt * 1.7;
+    if (spin > 0) { spin += dt * 9.2; if (spin >= TAU) spin = 0; }
+    const roll = bank + spin;
+    speed += ((boosting ? 24 : 11) - speed) * Math.min(1, dt * 1.5);
+    const fx = Math.cos(yaw), fz = Math.sin(yaw);
+    jx += fx * speed * dt; jz += fz * speed * dt;
+    alt += Math.sin(pitch) * speed * dt;
+    at(jx, jz);
+    const floor = SH + 2;
+    if (alt < floor) { alt = floor; pitch *= .35; }
+    if (alt > 44) { alt = 44; if (pitch > 0) pitch *= .4; }
+    if (now - emitAt > 45) {
+      emitAt = now;
+      const rx = -Math.sin(yaw), rz = Math.cos(yaw), drop = Math.sin(roll) * .5;
+      trails.push({ x: jx + rx * .65, y: alt - drop, z: jz + rz * .65, life: 1 });
+      trails.push({ x: jx - rx * .65, y: alt + drop, z: jz - rz * .65, life: 1 });
+      if (trails.length > 80) trails.splice(0, trails.length - 80);
+    }
+    for (let i = trails.length - 1; i >= 0; i--) { trails[i].life -= dt * .55; if (trails[i].life <= 0) trails.splice(i, 1); }
+    for (const cl of clouds) { cl.x += dt * 1.4; if (cl.x > 78) cl.x = -78; }
+    acc = roll;
+  }
+  const roll = paused ? bank + spin : acc;
+  if (view === 0) {
+    renderTop();
+    const [shx, shy] = topXY(jx + alt * .12, jz + alt * .12);
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.ellipse(shx, shy, 6, 3.2, 0, 0, TAU); ctx.fill();
+    for (const t of trails) {
+      const [x, y] = topXY(t.x, t.z);
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      ctx.globalAlpha = Math.max(0, t.life) * .8; ctx.fillStyle = '#fff'; ctx.fillRect(x | 0, y | 0, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    const [pxs, pys] = topXY(jx, jz);
+    jetSprite(pxs, pys, roll * .65, 1.4);
+  } else {
+    const back = view === 1 ? 9 : 0, up = view === 1 ? 4.4 : 0;
+    const fx = Math.cos(yaw), fz = Math.sin(yaw);
+    const cam = {
+      x: jx - fx * back, y: alt + up + Math.sin(now * .008) * .05, z: jz - fz * back,
+      yaw, pitch: view === 1 ? pitch * .45 - .34 : pitch - .2,
+      roll: view === 1 ? 0 : -roll,
+      fov: (view === 1 ? 1.15 : 1.02) + (boosting ? .1 : 0)
+    };
+    if (view === 1) { at(cam.x, cam.z); if (cam.y < SH + .7) cam.y = SH + .7; }
+    renderPersp(cam);
+    if (view === 1) {
+      shadowStamp(cam);
+      drawTrails(cam);
+      const nose = project(jx, alt + .15, jz, cam);
+      const rx = -Math.sin(yaw), rz = Math.cos(yaw);
+      const wing = project(jx + rx, alt - Math.sin(roll) * .7, jz + rz, cam);
+      if (nose) {
+        const ang = wing ? Math.atan2(wing.y - nose.y, wing.x - nose.x) : roll;
+        const sc = Math.max(1, Math.min(2.1, 15 / nose.z));
+        jetSprite(nose.x, nose.y, ang, sc);
+      }
+    } else hud(roll);
+  }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+resize();
+requestAnimationFrame(frame);
+Object.defineProperty(window, '__fly', { get() { return { jx, jz, alt, yaw, pitch, bank, spin, speed, view, boosting, W, H }; } });
+</script>
+</body>
+</html>
