@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4E79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stock Arauco">
+<title>Obra Arauco Minka – Stock</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%A7%B1%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>🧱 Obra Arauco Minka – Stock</h1>
+  <p class="status" id="status" aria-live="polite">Cargando…</p>
+  <div class="actions">
+    <button id="btnSync" class="btn primary" type="button">🔄 Sincronizar</button>
+    <button id="btnCopy" class="btn wa" type="button">📋 Copiar para WhatsApp</button>
+    <button id="btnShare" class="btn" type="button" hidden>📤 Compartir</button>
+    <button id="btnSettings" class="btn ghost" type="button" aria-label="Ajustes">⚙️ Ajustes</button>
+  </div>
+</header>
+
+<main>
+  <section id="faltan" aria-labelledby="hFaltan">
+    <h2 id="hFaltan">🛒 Faltan</h2>
+    <h3>Materiales</h3>
+    <ul class="checklist" id="listMateriales"></ul>
+    <h3>Herramientas</h3>
+    <ul class="checklist" id="listHerramientas"></ul>
+    <details class="add">
+      <summary>➕ Agregar faltante</summary>
+      <form id="formFaltante" autocomplete="off">
+        <select id="fTipo" aria-label="Tipo"><option>Material</option><option>Herramienta</option></select>
+        <input id="fItem" placeholder="Ítem (ej. Cemento)" required>
+        <input id="fCant" placeholder="Cantidad (opcional)">
+        <input id="fNota" placeholder="Nota (opcional)">
+        <button class="btn primary" type="submit">Agregar</button>
+      </form>
+    </details>
+  </section>
+
+  <section id="stock" aria-labelledby="hStock">
+    <h2 id="hStock">📦 Stock</h2>
+    <div class="stockbar">
+      <div class="steps" role="group" aria-label="Cuánto suma o resta cada toque">
+        <span>Cambio:</span>
+        <button type="button" class="chip on" data-step="1">1</button>
+        <button type="button" class="chip" data-step="5">5</button>
+        <button type="button" class="chip" data-step="10">10</button>
+      </div>
+      <input id="movNota" placeholder="Nota del movimiento (opcional)" autocomplete="off">
+    </div>
+    <div class="cards" id="cards"></div>
+    <details class="add">
+      <summary>➕ Material nuevo en stock</summary>
+      <form id="formStock" autocomplete="off">
+        <input id="sMat" placeholder="Material (ej. Fierro 3/8)" required>
+        <input id="sCant" type="number" inputmode="decimal" placeholder="Cantidad" required>
+        <input id="sUni" placeholder="Unidad (bolsas, und…)">
+        <button class="btn primary" type="submit">Agregar</button>
+      </form>
+    </details>
+  </section>
+
+  <section id="preview" aria-labelledby="hPrev">
+    <details>
+      <summary id="hPrev">💬 Vista previa del mensaje de WhatsApp</summary>
+      <pre id="waPreview"></pre>
+      <a id="btnOpenWa" class="btn wa" target="_blank" rel="noopener">Abrir WhatsApp con este texto</a>
+    </details>
+  </section>
+</main>
+
+<dialog id="dlgSettings">
+  <form method="dialog" id="formSettings">
+    <h2>⚙️ Ajustes</h2>
+    <label>Dirección de la API (Apps Script, termina en /exec)
+      <input id="cfgApi" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off">
+    </label>
+    <label>Clave para guardar cambios
+      <input id="cfgKey" type="password" placeholder="Pégala una sola vez" autocomplete="off" autocapitalize="off">
+    </label>
+    <p class="hint">Se guardan solo en este teléfono. Sin clave solo puedes ver; con clave los cambios se escriben en la hoja «Arauco minka Stock».</p>
+    <div class="row">
+      <button class="btn primary" value="save" id="cfgSave">Guardar y sincronizar</button>
+      <button class="btn ghost" value="cancel" formnovalidate>Cerrar</button>
+    </div>
+    <button type="button" id="cfgReset" class="link danger">Borrar datos locales de esta página</button>
+  </form>
+</dialog>
+
+<dialog id="dlgCopy">
+  <h2>Copia el texto</h2>
+  <p class="hint">Mantén presionado el texto, elige «Copiar» y pégalo en WhatsApp.</p>
+  <textarea id="copyArea" readonly rows="12"></textarea>
+  <div class="row"><button class="btn primary" id="copyClose" type="button">Listo</button></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
