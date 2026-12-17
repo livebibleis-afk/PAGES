@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Escarabajo con series de Fourier</title>
+  <meta name="description" content="Un escarabajo dibujado con epiciclos de Fourier: cuerpo, seis patas y dos antenas, reconstruidos etapa por etapa." />
+  <meta name="theme-color" content="#070a13" />
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&amp;display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a13;
+      --ink: #e2e8f0;
+      --muted: #94a3b8;
+      --line: rgba(255, 255, 255, 0.1);
+      --indigo: #6366f1;
+      --indigo-2: #818cf8;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      left: 50%;
+      top: -8rem;
+      width: 42rem;
+      height: 24rem;
+      transform: translateX(-50%);
+      background: radial-gradient(closest-side, rgba(99, 102, 241, 0.28), transparent 70%);
+      pointer-events: none;
+    }
+    a { color: var(--indigo-2); text-decoration: none; }
+    a:hover { color: #fff; }
+    :focus-visible {
+      outline: 2px solid var(--indigo-2);
+      outline-offset: 3px;
+    }
+    header, main {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 64px;
+      padding-top: env(safe-area-inset-top);
+    }
+    .marca {
+      color: #fff;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-size: 1.15rem;
+    }
+    .marca span { color: var(--indigo-2); }
+    .marca small {
+      display: block;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+    }
+    header nav a { font-size: 0.92rem; font-weight: 600; }
+    main { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
+    h1 {
+      margin: 8px 0 18px;
+      font-size: clamp(1.55rem, 4.5vw, 2.15rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+      color: #fff;
+    }
+    .figura {
+      background: #fff;
+      color: #111827;
+      border-radius: 18px;
+      padding: 14px 12px 12px;
+      box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.65);
+    }
+    .eq {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.2rem 1.2rem;
+      margin: 0;
+      text-align: center;
+      font-size: clamp(12px, 2.7vw, 15px);
+      letter-spacing: -0.011em;
+    }
+    #meta {
+      margin: 6px 0 10px;
+      text-align: center;
+      font-weight: 700;
+      font-size: clamp(14px, 3.1vw, 17px);
+      font-variant-numeric: tabular-nums;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+      background: #fff;
+      border-radius: 8px;
+    }
+    .controles {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .fila {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .n-botones { flex: 1 1 16rem; }
+    button {
+      font: inherit;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      min-height: 44px;
+      padding: 0 14px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: default; }
+    #play {
+      background: linear-gradient(90deg, #4f46e5, #6366f1);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 700;
+      min-width: 8.6rem;
+      box-shadow: 0 8px 20px -10px rgba(99, 102, 241, 0.9);
+    }
+    .n-botones { flex: 1; }
+    .n-botones button {
+      flex: 1 1 auto;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    .n-botones button[aria-pressed="true"] {
+      background: var(--indigo);
+      border-color: transparent;
+      color: #fff;
+    }
+    .vel {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    .vel span:first-child { color: var(--muted); font-weight: 600; }
+    #vel-val {
+      min-width: 3.2rem;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 44px;
+      background: transparent;
+      margin: 0;
+      accent-color: var(--indigo-2);
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      margin-top: -11px;
+      border-radius: 50%;
+      background: var(--indigo-2);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      border: 0;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--indigo-2);
+      border: 2px solid #fff;
+    }
+    @media (max-width: 680px) {
+      .controles > .fila {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      #play { align-self: flex-start; }
+      .n-botones {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        flex: none;
+        width: 100%;
+      }
+    }
+    .explicacion {
+      margin: 18px 0 8px;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+    .pie { margin: 8px 0 0; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="marca" href="../">EXEL<span>.</span><small>DIGITAL STUDIO</small></a>
+    <nav><a href="../">Inicio</a></nav>
+  </header>
+  <main>
+    <h1>Escarabajo con series de Fourier</h1>
+    <section class="figura" aria-labelledby="eq1">
+      <p class="eq" id="eq1">
+        <span>x(t) = sum(a<sub>k</sub> cos kt + b<sub>k</sub> sin kt)</span>
+        <span>y(t) = sum(c<sub>k</sub> cos kt + d<sub>k</sub> sin kt)</span>
+      </p>
+      <p id="meta"><span id="estado">Calculando la serie…</span><span id="cifras" hidden>N = <span id="nVal"></span>&nbsp;&nbsp;Error = <span id="errVal"></span>%</span></p>
+      <canvas id="lienzo" width="800" height="800" aria-label="Epiciclos de Fourier dibujando el contorno de un escarabajo. La línea gris discontinua es la curva original."></canvas>
+    </section>
+
+    <div class="controles">
+      <div class="fila">
+        <button type="button" id="play" aria-label="Pausar la animación" disabled>Pausar</button>
+        <div class="fila n-botones" role="group" aria-label="Saltar a un número de términos">
+          <button type="button" data-stage="0" aria-pressed="true" disabled>N = 2</button>
+          <button type="button" data-stage="1" aria-pressed="false" disabled>N = 8</button>
+          <button type="button" data-stage="2" aria-pressed="false" disabled>N = 32</button>
+          <button type="button" data-stage="3" aria-pressed="false" disabled>N = 128</button>
+          <button type="button" data-stage="4" aria-pressed="false" disabled>N = 512</button>
+          <button type="button" data-stage="5" aria-pressed="false" disabled>N = 2048</button>
+        </div>
+      </div>
+      <label class="vel" for="vel">
+        <span>Velocidad</span>
+        <input id="vel" type="range" min="0.25" max="3" step="0.05" value="1" disabled aria-valuemin="0.25" aria-valuemax="3" aria-valuenow="1" aria-valuetext="1×" />
+        <span id="vel-val">1×</span>
+      </label>
+    </div>
+
+    <p class="explicacion">
+      El contorno —cuerpo, seis patas y dos antenas— es una curva cerrada de 2000 puntos.
+      Su transformada discreta de Fourier se ordena de mayor a menor magnitud y se dibuja
+      sumando epiciclos. La animación recorre N = 2, 8, 32, 128, 512 y 2048, con 110
+      fotogramas en cada etapa, y luego vuelve a empezar. La línea gris discontinua es el
+      contorno original; el trazo negro es la reconstrucción y el punto es la punta del
+      último radio. Los círculos se ven solo hasta N = 128. El porcentaje es el error
+      relativo de energía que todavía no se reproduce.
+    </p>
+    <p class="pie"><a href="../">← Volver al inicio</a></p>
+  </main>
+  <script src="escarabajo.js"></script>
+  <noscript><p class="explicacion">Esta página necesita JavaScript para calcular la serie y animar el escarabajo.</p></noscript>
+</body>
+</html>
