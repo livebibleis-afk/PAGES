@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#c5d0c4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Compostera casera del caserío Santa Clara: modelo 3D interactivo con medidas, capas y armado paso a paso.">
+<link rel="icon" href="data:,">
+<title>Compostera casera – Santa Clara</title>
+<style>
+:root{--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--ink:#1c2418;--panel:#f4efe4ee;--line:#c9b89a;--accent:#3d6b32;--accent2:#c9843a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#b7c4b4;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#hud{position:fixed;left:calc(10px + var(--safe-l));top:calc(10px + var(--safe-t));z-index:6;max-width:min(72vw,420px);pointer-events:none}
+#hud .card{pointer-events:auto;background:var(--panel);border:1px solid #fff8;border-radius:14px;padding:10px 12px 9px;box-shadow:0 8px 24px #0003;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#hud h1{margin:0;font-size:15px;line-height:1.2;font-weight:750}
+#hud p{margin:4px 0 0;font-size:11.5px;line-height:1.4;color:#3d4638}
+#hud a{color:var(--accent);font-weight:650;text-decoration:none}
+#tools{position:fixed;right:calc(10px + var(--safe-r));top:calc(10px + var(--safe-t));z-index:7;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#tools .row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(92vw,420px)}
+#tools button,#bar button,#intro button{min-height:40px;border-radius:20px;border:1px solid #ffffffaa;background:#1c2418cc;color:#f4efe4;padding:0 12px;font-size:13px;font-weight:650;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#tools button.on,#bar button.on{background:var(--accent);border-color:#8fbf78;color:#f7fff2}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--safe-b));z-index:5;font-size:11px;color:#1c2418cc;background:#f4efe4aa;padding:4px 10px;border-radius:999px;pointer-events:none}
+#bar{position:fixed;left:calc(10px + var(--safe-l));right:calc(10px + var(--safe-r));bottom:calc(10px + var(--safe-b));z-index:8;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#bar .panel{pointer-events:auto;background:var(--panel);border:1px solid #fff8;border-radius:16px;padding:10px 12px;box-shadow:0 10px 28px #0003;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#stepBox{display:none}
+body.pasos #stepBox{display:block}
+body.pasos #hint{bottom:calc(168px + var(--safe-b))}
+#stepN{font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+#stepT{margin:2px 0 8px;font-size:14px;line-height:1.35;font-weight:650}
+#stepNav{display:flex;gap:8px}
+#stepNav button{flex:1;min-height:44px;border-radius:12px;border:0;background:#1c2418;color:#f4efe4;font-weight:700}
+#stepNav button:disabled{opacity:.4}
+#intro{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at center,#0002,#0008)}
+#intro.hidden{display:none}
+#intro .box{max-width:440px;background:#f7f1e6f2;border-radius:18px;padding:20px 20px 16px;box-shadow:0 16px 40px #0006;text-align:center}
+#intro h2{margin:0 0 8px;font-size:22px;line-height:1.2}
+#intro p{margin:0 0 14px;font-size:14px;line-height:1.5;color:#3d4638}
+#intro .go{width:100%;min-height:48px;border:0;border-radius:14px;background:linear-gradient(135deg,#4f8a3e,#2f5a28);color:#fff;font-size:16px;font-weight:750}
+#intro .note{margin:10px 0 0;font-size:11.5px;color:#5a6454}
+#err{position:fixed;inset:auto 12px 12px;background:#5a1010ee;color:#fff;padding:10px 12px;border-radius:10px;font-size:13px;display:none;z-index:30}
+.lbl{font:650 12px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1c2418;background:#f7f1e6ee;border:1px solid #c9b89a;padding:3px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 8px #0002}
+.lbl.layer{white-space:normal;max-width:min(46vw,240px)}
+.lbl.dim{color:#7a1f1f;border-color:#c45a5a;background:#fff6f0ee}
+.lbl.layer{border-left:4px solid #c45a5a}
+@media (max-width:720px){
+  #hud{max-width:none;right:calc(10px + var(--safe-r))}
+  #hud h1{font-size:14px}
+  #hud p{display:none}
+  #tools{left:calc(10px + var(--safe-l));right:calc(10px + var(--safe-r));top:calc(58px + var(--safe-t));align-items:stretch}
+  #tools .row{justify-content:flex-start;max-width:none}
+  #tools button{font-size:12px;padding:0 10px;min-height:38px}
+  #hint{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="card">
+    <h1>Compostera casera – Santa Clara</h1>
+    <p>En el caserío Santa Clara los residuos orgánicos se tiran en cualquier lugar y provocan malos olores, insectos y roedores. La compostera los convierte en abono natural. <a href="../../">Portafolio</a></p>
+  </div>
+</div>
+<div id="tools">
+  <div class="row">
+    <button id="bRot" aria-pressed="false">Girar</button>
+    <button id="bRoof" class="on" aria-pressed="true">Techo</button>
+    <button id="bCut" aria-pressed="false">Corte de capas</button>
+  </div>
+  <div class="row">
+    <button id="bDim" aria-pressed="false">Medidas</button>
+    <button id="bProps" class="on" aria-pressed="true">Útiles</button>
+    <button id="bSteps" aria-pressed="false">Armar paso a paso</button>
+  </div>
+</div>
+<div id="hint">Arrastra para girar · pellizca para acercar</div>
+<div id="bar">
+  <div class="panel" id="stepBox">
+    <div id="stepN">Paso 1 de 13</div>
+    <div id="stepT">Buscamos un lugar adecuado</div>
+    <div id="stepNav">
+      <button id="prev" type="button">Anterior</button>
+      <button id="next" type="button">Siguiente</button>
+    </div>
+  </div>
+</div>
+<div id="intro">
+  <div class="box">
+    <h2>Compostera casera – Santa Clara</h2>
+    <p>En el caserío Santa Clara los residuos orgánicos se tiran en cualquier lugar, lo que causa malos olores, insectos y roedores. Esta compostera los transforma en abono natural para el biohuerto.</p>
+    <button class="go" id="go" type="button">Ver el modelo 3D</button>
+    <p class="note">Gira con un dedo · acerca con dos dedos · usa Techo, Corte de capas, Medidas y Armar paso a paso.</p>
+  </div>
+</div>
+<div id="err"></div>
+<script>
+window.addEventListener('error',function(e){if(window.__compostOK)return;var m=e.message||'';if(/^Script error\.?$/i.test(m))return;var d=document.getElementById('err');d.style.display='block';d.textContent='No se pudo iniciar el modelo: '+(m||e);});
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+const DPR = window.devicePixelRatio || 1;
+const PR = Math.min(DPR, isTouch ? 1.45 : 1.8);
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch && DPR < 2, powerPreference: 'high-performance', alpha: false });
+renderer.setPixelRatio(PR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = !isTouch;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+Object.assign(labelRenderer.domElement.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '4' });
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#c5d0c8');
+scene.fog = new THREE.Fog('#c5d0c8', 8, 22);
+
+const camera = new THREE.PerspectiveCamera(isTouch && innerWidth < innerHeight ? 58 : 48, innerWidth / innerHeight, 0.05, 40);
+camera.position.set(2.7, 2.45, 2.9);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 0.72, 0);
+controls.minDistance = 1.1;
+controls.maxDistance = 7.5;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.autoRotate = false;
+controls.autoRotateSpeed = 0.7;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+scene.add(new THREE.HemisphereLight(0xe8eef2, 0x6d7a52, 0.95));
+const sun = new THREE.DirectionalLight(0xfff4e4, 0.72);
+sun.position.set(3.2, 6.4, 2.4);
+if (!isTouch) {
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 16;
+  sun.shadow.camera.left = -4;
+  sun.shadow.camera.right = 4;
+  sun.shadow.camera.top = 4;
+  sun.shadow.camera.bottom = -4;
+}
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff, 0.22));
+
+function canvasTex(w, h, draw, repeat = [1, 1]) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function noise(g, w, h, a, n) {
+  for (let i = 0; i < n; i++) {
+    const v = Math.random() * 255 | 0;
+    g.fillStyle = `rgba(${v},${v},${v},${a})`;
+    g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+}
+
+const grassTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#6f9a4e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 7000; i++) {
+    const s = Math.random();
+    g.fillStyle = `rgb(${70 + s * 50 | 0},${120 + s * 60 | 0},${40 + s * 30 | 0})`;
+    g.fillRect(Math.random() * w, Math.random() * h, 1, 3);
+  }
+}, [18, 18]);
+const dirtTex = canvasTex(256, 128, (g, w, h) => {
+  g.fillStyle = '#8a5a32'; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 0.18, 2500);
+  g.fillStyle = '#6e4524';
+  for (let i = 0; i < 40; i++) g.fillRect(Math.random() * w, Math.random() * h, 8, 3);
+});
+const woodTex = canvasTex(512, 128, (g, w, h) => {
+  g.fillStyle = '#e2c39a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 28; i++) {
+    g.strokeStyle = `rgba(150,100,55,${0.12 + Math.random() * 0.18})`;
+    g.beginPath();
+    const y = Math.random() * h;
+    g.moveTo(0, y);
+    g.bezierCurveTo(w * 0.3, y + 6, w * 0.7, y - 6, w, y + 2);
+    g.stroke();
+  }
+  noise(g, w, h, 0.08, 1800);
+  const cols = 10, rows = 3;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (c + 0.5) * (w / cols) + (r % 2) * 8;
+    const y = (r + 0.5) * (h / rows);
+    g.fillStyle = '#2a2118';
+    g.beginPath(); g.arc(x, y, 5.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1a140e';
+    g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill();
+  }
+});
+const woodPlain = canvasTex(256, 64, (g, w, h) => {
+  g.fillStyle = '#e0c094'; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 0.1, 900);
+});
+const bambooTex = canvasTex(64, 256, (g, w, h) => {
+  const grd = g.createLinearGradient(0, 0, w, 0);
+  grd.addColorStop(0, '#d9c98a'); grd.addColorStop(0.45, '#efe3b0'); grd.addColorStop(1, '#cbb87a');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  for (let y = 28; y < h; y += 48) {
+    g.fillStyle = '#b39a58'; g.fillRect(0, y, w, 5);
+    g.fillStyle = '#f3e8bc'; g.fillRect(0, y + 5, w, 2);
+  }
+});
+const zincTex = canvasTex(256, 64, (g, w, h) => {
+  g.fillStyle = '#c5ced4'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) {
+    g.fillStyle = '#aeb8c0'; g.fillRect(x, 0, 7, h);
+    g.fillStyle = '#d7dee3'; g.fillRect(x + 7, 0, 3, h);
+  }
+  noise(g, w, h, 0.06, 400);
+}, [6, 1]);
+const ashTex = canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#b7b4ae'; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 0.2, 800);
+  g.fillStyle = '#6a6762';
+  for (let i = 0; i < 40; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+});
+const wasteTex = canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#c4a06a'; g.fillRect(0, 0, w, h);
+  const cols = ['#e8c84a', '#e07a3a', '#d94a3a', '#f0e6c8', '#7aaa4a', '#c46a2a'];
+  for (let i = 0; i < 80; i++) {
+    g.fillStyle = cols[i % cols.length];
+    g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 6, 2 + Math.random() * 4);
+  }
+});
+const leafTex = canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#8a6a38'; g.fillRect(0, 0, w, h);
+  const cols = ['#6b8a32', '#a4843a', '#4f6e28', '#c4a05a'];
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = cols[i % cols.length];
+    g.save(); g.translate(Math.random() * w, Math.random() * h); g.rotate(Math.random());
+    g.fillRect(-3, -1, 7, 2); g.restore();
+  }
+});
+const soilTex = canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#4a3220'; g.fillRect(0, 0, w, h);
+  noise(g, w, h, 0.22, 1200);
+  g.fillStyle = '#3a2818';
+  for (let i = 0; i < 50; i++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2, 0, 7); g.fill(); }
+});
+const stemTex = canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#d8d48a'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#8fbf4a';
+  for (let i = 0; i < 30; i++) g.fillRect(Math.random() * w, Math.random() * h, 10, 3);
+});
+const sackTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#c4a46a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#a88850';
+  for (let i = 0; i < 18; i++) { g.beginPath(); g.moveTo(0, i * 14); g.lineTo(w, i * 14 + 4); g.stroke(); }
+  g.fillStyle = '#3d2a14';
+  g.font = 'bold 28px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('ABONO', w / 2, h / 2 - 8);
+  g.fillText('NATURAL', w / 2, h / 2 + 24);
+});
+
+const M = {
+  grass: new THREE.MeshLambertMaterial({ map: grassTex }),
+  dirt: new THREE.MeshLambertMaterial({ map: dirtTex }),
+  wood: new THREE.MeshLambertMaterial({ map: woodTex }),
+  woodPlain: new THREE.MeshLambertMaterial({ map: woodPlain }),
+  bamboo: new THREE.MeshLambertMaterial({ map: bambooTex }),
+  node: new THREE.MeshLambertMaterial({ color: 0xb39a58 }),
+  zinc: new THREE.MeshLambertMaterial({ map: zincTex, color: 0xf2f6f8, side: THREE.DoubleSide }),
+  wire: new THREE.MeshLambertMaterial({ color: 0x1a1a1a }),
+  ash: new THREE.MeshLambertMaterial({ map: ashTex }),
+  waste: new THREE.MeshLambertMaterial({ map: wasteTex }),
+  leaf: new THREE.MeshLambertMaterial({ map: leafTex }),
+  soil: new THREE.MeshLambertMaterial({ map: soilTex }),
+  stem: new THREE.MeshLambertMaterial({ map: stemTex }),
+  hill: new THREE.MeshLambertMaterial({ color: 0x7eaa62 }),
+  hill2: new THREE.MeshLambertMaterial({ color: 0x6d9854 }),
+  blade: new THREE.MeshLambertMaterial({ color: 0x5f8f3e }),
+  metal: new THREE.MeshLambertMaterial({ color: 0x8a9096 }),
+  handle: new THREE.MeshLambertMaterial({ color: 0x6b4423 }),
+  sack: new THREE.MeshLambertMaterial({ map: sackTex }),
+  pot: new THREE.MeshLambertMaterial({ color: 0xb85a32 }),
+  plant: new THREE.MeshLambertMaterial({ color: 0x3f8a32 }),
+  nail: new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }),
+  outline: new THREE.LineBasicMaterial({ color: 0xc45a5a }),
+  dim: new THREE.LineBasicMaterial({ color: 0xb42323 })
+};
+
+const BOX_L = 1.80, BOX_W = 0.60, BOX_H = 0.60, TH = 0.025, BOARD_H = 0.20;
+const PLOT_L = 2.00, PLOT_W = 0.80;
+const POST_R = 0.04;
+const H_SHORT = 1.80, H_TALL = 2.00;
+const PX = BOX_L / 2, PZ = BOX_W / 2;
+
+const world = new THREE.Group(); scene.add(world);
+const gPlot = new THREE.Group(); world.add(gPlot);
+const gMarks = new THREE.Group(); world.add(gMarks);
+const gTools = new THREE.Group(); world.add(gTools);
+const gMats = new THREE.Group(); world.add(gMats);
+const gPosts = new THREE.Group(); world.add(gPosts);
+const gRails = new THREE.Group(); world.add(gRails);
+const gBoards = new THREE.Group(); world.add(gBoards);
+const gFront = new THREE.Group(); gBoards.add(gFront);
+const gRoof = new THREE.Group(); world.add(gRoof);
+const gAsh = new THREE.Group(); world.add(gAsh);
+const gLayers = new THREE.Group(); world.add(gLayers);
+const gProps = new THREE.Group(); world.add(gProps);
+const gDims = new THREE.Group(); world.add(gDims);
+const gLayerLbls = new THREE.Group(); world.add(gLayerLbls);
+const gReady = new THREE.Group(); world.add(gReady);
+
+function mesh(geo, mat, x, y, z, parent) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  if (!isTouch) { m.castShadow = true; m.receiveShadow = true; }
+  parent.add(m);
+  return m;
+}
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 28), M.grass);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = !isTouch;
+world.add(ground);
+
+function hill(x, z, sx, sy, sz, mat) {
+  const h = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat);
+  h.scale.set(sx, sy, sz);
+  h.position.set(x, sy * 0.15, z);
+  world.add(h);
+}
+hill(-6, -8, 7, 1.6, 3.2, M.hill);
+hill(4, -9, 8, 1.9, 3.4, M.hill2);
+hill(0, -11, 10, 2.2, 3.6, M.hill);
+
+const bladeGeo = new THREE.ConeGeometry(0.018, 0.09, 3);
+const blades = new THREE.InstancedMesh(bladeGeo, M.blade, isTouch ? 180 : 320);
+const dummy = new THREE.Object3D();
+for (let i = 0; i < blades.count; i++) {
+  dummy.position.set((Math.random() - 0.5) * 10, 0.04, (Math.random() - 0.5) * 10);
+  if (Math.abs(dummy.position.x) < 1.15 && Math.abs(dummy.position.z) < 0.55) dummy.position.x += 1.4;
+  dummy.rotation.set(0, Math.random() * 6, (Math.random() - 0.5) * 0.3);
+  dummy.updateMatrix();
+  blades.setMatrixAt(i, dummy.matrix);
+}
+world.add(blades);
+
+const plot = mesh(new THREE.BoxGeometry(PLOT_L, 0.03, PLOT_W), M.dirt, 0, 0.015, 0, gPlot);
+
+function bambooPost(h) {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(POST_R, POST_R * 1.04, h, 10), M.bamboo);
+  shaft.position.y = h / 2;
+  if (!isTouch) { shaft.castShadow = true; shaft.receiveShadow = true; }
+  g.add(shaft);
+  for (let y = 0.28; y < h - 0.04; y += 0.30) {
+    const node = new THREE.Mesh(new THREE.TorusGeometry(POST_R + 0.004, 0.007, 5, 10), M.node);
+    node.rotation.x = Math.PI / 2;
+    node.position.y = y;
+    g.add(node);
+  }
+  return g;
+}
+function addPost(x, z, h) {
+  const p = bambooPost(h);
+  p.position.set(x, 0, z);
+  gPosts.add(p);
+}
+addPost(-PX, -PZ, H_SHORT);
+addPost(-PX, PZ, H_SHORT);
+addPost(PX, -PZ, H_TALL);
+addPost(PX, PZ, H_TALL);
+
+function cane(len, axis) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, len, 8), M.bamboo);
+  if (axis === 'x') m.rotation.z = Math.PI / 2;
+  if (axis === 'z') m.rotation.x = Math.PI / 2;
+  if (!isTouch) m.castShadow = true;
+  return m;
+}
+function wireBand(x, y, z, rx, ry, rz) {
+  const t = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 5, 10), M.wire);
+  t.position.set(x, y, z);
+  t.rotation.set(rx, ry, rz);
+  gRails.add(t);
+}
+
+const botY = 0.05;
+const railLenX = BOX_L + 0.10;
+const railLenZ = BOX_W + 0.10;
+[['x', 0, botY, -PZ - 0.01, railLenX], ['x', 0, botY, PZ + 0.01, railLenX],
+ ['z', -PX - 0.01, botY, 0, railLenZ], ['z', PX + 0.01, botY, 0, railLenZ]
+].forEach(([ax, x, y, z, len]) => {
+  const c = cane(len, ax); c.position.set(x, y, z); gRails.add(c);
+});
+
+function topY(x) {
+  const t = (x + PX) / BOX_L;
+  return H_SHORT + t * (H_TALL - H_SHORT) - 0.06;
+}
+const topFront = cane(railLenX, 'x');
+topFront.position.set(0, (topY(-PX) + topY(PX)) / 2, PZ);
+topFront.rotation.z = Math.PI / 2 - Math.atan2(H_TALL - H_SHORT, BOX_L);
+gRails.add(topFront);
+const topBack = topFront.clone();
+topBack.position.z = -PZ;
+gRails.add(topBack);
+const topL = cane(railLenZ, 'z'); topL.position.set(-PX, topY(-PX), 0); gRails.add(topL);
+const topR = cane(railLenZ, 'z'); topR.position.set(PX, topY(PX), 0); gRails.add(topR);
+
+[[-PX, -PZ], [-PX, PZ], [PX, -PZ], [PX, PZ]].forEach(([x, z]) => {
+  wireBand(x, botY, z, Math.PI / 2, 0, 0);
+  wireBand(x, x < 0 ? topY(-PX) : topY(PX), z, Math.PI / 2, 0, 0);
+});
+
+function board(w, h, d, x, y, z, parent, mat = M.wood) {
+  return mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent);
+}
+for (let i = 0; i < 3; i++) {
+  const y = 0.04 + BOARD_H / 2 + i * BOARD_H;
+  board(BOX_L - TH * 2, BOARD_H - 0.006, TH, 0, y, PZ - TH / 2, gFront);
+  board(BOX_L - TH * 2, BOARD_H - 0.006, TH, 0, y, -PZ + TH / 2, gBoards);
+  board(TH, BOARD_H - 0.006, BOX_W, PX - TH / 2, y, 0, gBoards);
+  board(TH, BOARD_H - 0.006, BOX_W, -PX + TH / 2, y, 0, gBoards);
+}
+const base = mesh(new THREE.BoxGeometry(BOX_L - 0.04, TH, BOX_W - 0.04), M.wood, 0, 0.04 + TH / 2, 0, gBoards);
+
+function corrugatedRoof() {
+  const w = BOX_L + 0.28, d = BOX_W + 0.28, waves = 14, amp = 0.012;
+  const geo = new THREE.PlaneGeometry(w, d, waves * 6, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    pos.setZ(i, Math.sin((x / w + 0.5) * waves * Math.PI * 2) * amp);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, M.zinc);
+  m.rotation.x = -Math.PI / 2;
+  const slope = Math.atan2(H_TALL - H_SHORT, BOX_L);
+  m.rotation.z = slope;
+  m.position.set(0, (H_SHORT + H_TALL) / 2 + 0.05, 0);
+  if (!isTouch) { m.castShadow = true; m.receiveShadow = true; }
+  gRoof.add(m);
+}
+corrugatedRoof();
+
+const innerL = BOX_L - 0.08, innerW = BOX_W - 0.08;
+const y0 = 0.04 + TH;
+const layers = [
+  { g: gAsh, h: 0.07, mat: M.ash, name: 'Ceniza' },
+  { g: gLayers, h: 0.12, mat: M.waste, name: 'Residuos orgánicos' },
+  { g: gLayers, h: 0.12, mat: M.leaf, name: 'Hojas picadas' },
+  { g: gLayers, h: 0.12, mat: M.soil, name: 'Tierra' },
+  { g: gLayers, h: 0.11, mat: M.stem, name: 'Tallos de plátano' }
+];
+let yAcc = y0;
+const layerMeshes = [];
+layers.forEach((L, i) => {
+  const m = mesh(new THREE.BoxGeometry(innerL, L.h, innerW), L.mat, 0, yAcc + L.h / 2, 0, L.g);
+  layerMeshes.push({ mesh: m, y: yAcc + L.h / 2, name: L.name, i });
+  yAcc += L.h;
+});
+
+function scatterBits(parent, y, n, make) {
+  for (let i = 0; i < n; i++) {
+    const o = make(i);
+    o.position.set((Math.random() - 0.5) * (innerL - 0.08), y + Math.random() * 0.02, (Math.random() - 0.5) * (innerW - 0.08));
+    o.rotation.set(Math.random(), Math.random() * 6, Math.random());
+    parent.add(o);
+  }
+}
+const peelMat = [0xe8c84a, 0xe07a3a, 0xd94a3a, 0xf0e6c8].map(c => new THREE.MeshLambertMaterial({ color: c }));
+scatterBits(gLayers, y0 + 0.07 + 0.10, isTouch ? 18 : 28, i => new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.02), peelMat[i % 4]));
+scatterBits(gLayers, y0 + 0.07 + 0.12 + 0.10, isTouch ? 16 : 26, () => new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.006, 0.018), new THREE.MeshLambertMaterial({ color: Math.random() > 0.5 ? 0x6b8a32 : 0xa4843a })));
+const stemGeo = new THREE.CylinderGeometry(0.018, 0.02, 0.12, 6);
+scatterBits(gLayers, y0 + 0.07 + 0.12 + 0.12 + 0.12 + 0.08, isTouch ? 14 : 22, () => {
+  const s = new THREE.Mesh(stemGeo, new THREE.MeshLambertMaterial({ color: Math.random() > 0.4 ? 0xc9d46a : 0x8fbf4a }));
+  s.rotation.z = Math.PI / 2;
+  return s;
+});
+
+function makeShovel() {
+  const g = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.92, 7), M.handle);
+  handle.position.y = 0.58;
+  const grip = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.01, 6, 10), M.handle);
+  grip.position.y = 1.04;
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.20, 0.018), M.metal);
+  blade.position.y = 0.10;
+  g.add(handle, grip, blade);
+  g.rotation.z = 0.22;
+  g.position.set(0.28, 0.38, 0.04);
+  return g;
+}
+function makeSack() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.32, 10), M.sack);
+  body.position.y = 0.16;
+  g.add(body);
+  g.position.set(1.18, 0, 0.42);
+  return g;
+}
+function makePot() {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.10, 10), M.pot);
+  pot.position.y = 0.05;
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.02, 10), M.soil);
+  soil.position.y = 0.10;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.10, 5), M.plant);
+  stem.position.y = 0.16;
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), M.plant);
+  leaf.position.set(0.02, 0.22, 0);
+  g.add(pot, soil, stem, leaf);
+  g.position.set(-1.18, 0, 0.40);
+  return g;
+}
+gProps.add(makeShovel(), makeSack(), makePot());
+
+function toolMesh(kind, x, z) {
+  const g = new THREE.Group();
+  if (kind === 'martillo') {
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6), M.handle));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.03, 0.03), M.metal);
+    head.position.y = 0.14; g.add(head);
+  } else if (kind === 'sierra') {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.006), M.metal);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.02), M.handle);
+    grip.position.x = -0.18; g.add(blade, grip);
+  } else if (kind === 'barreta') {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.7, 6), M.metal);
+    bar.rotation.z = Math.PI / 2; g.add(bar);
+  } else if (kind === 'palana') {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 0.012), M.metal);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 6), M.handle);
+    handle.position.y = 0.26;
+    g.add(blade, handle);
+  } else {
+    const a = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 5, 10), M.metal);
+    g.add(a);
+  }
+  g.position.set(x, 0.08, z);
+  g.rotation.y = Math.random();
+  gTools.add(g);
+}
+toolMesh('martillo', -0.7, 0.55);
+toolMesh('sierra', -0.3, 0.58);
+toolMesh('barreta', 0.15, 0.56);
+toolMesh('palana', 0.55, 0.52);
+toolMesh('alicate', 0.9, 0.55);
+
+function matPile() {
+  for (let i = 0; i < 3; i++) {
+    const p = bambooPost(1.2);
+    p.rotation.z = Math.PI / 2;
+    p.position.set(-1.35, 0.08 + i * 0.07, -0.15 + i * 0.05);
+    gMats.add(p);
+  }
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.025, 0.18), M.woodPlain);
+    b.position.set(1.35, 0.04 + i * 0.03, -0.1);
+    gMats.add(b);
+  }
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.01, 0.7), M.zinc);
+  sheet.position.set(1.3, 0.18, 0.35);
+  gMats.add(sheet);
+  for (let i = 0; i < 8; i++) {
+    const n = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.04, 4), M.nail);
+    n.position.set(-1.2 + i * 0.03, 0.03, 0.45);
+    gMats.add(n);
+  }
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 6, 12), M.wire);
+  coil.rotation.x = Math.PI / 2;
+  coil.position.set(-1.15, 0.03, 0.42);
+  gMats.add(coil);
+}
+matPile();
+
+function addLabel(text, x, y, z, cls, parent) {
+  const el = document.createElement('div');
+  el.className = 'lbl' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  const obj = new CSS2DObject(el);
+  obj.position.set(x, y, z);
+  parent.add(obj);
+  return obj;
+}
+function dimLine(a, b) {
+  const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+  gDims.add(new THREE.Line(geo, M.dim));
+}
+function tick(p, dx, dy, dz) {
+  dimLine(p.clone().add(new THREE.Vector3(-dx, -dy, -dz)), p.clone().add(new THREE.Vector3(dx, dy, dz)));
+}
+dimLine(new THREE.Vector3(-PX - 0.18, 0.02, PZ + 0.18), new THREE.Vector3(-PX - 0.18, H_SHORT, PZ + 0.18));
+tick(new THREE.Vector3(-PX - 0.18, 0.02, PZ + 0.18), 0.04, 0, 0);
+tick(new THREE.Vector3(-PX - 0.18, H_SHORT, PZ + 0.18), 0.04, 0, 0);
+addLabel('1,80 m', -PX - 0.28, H_SHORT / 2, PZ + 0.18, 'dim', gDims);
+
+dimLine(new THREE.Vector3(PX + 0.18, 0.02, PZ + 0.18), new THREE.Vector3(PX + 0.18, H_TALL, PZ + 0.18));
+tick(new THREE.Vector3(PX + 0.18, 0.02, PZ + 0.18), 0.04, 0, 0);
+tick(new THREE.Vector3(PX + 0.18, H_TALL, PZ + 0.18), 0.04, 0, 0);
+addLabel('2 m', PX + 0.38, H_TALL / 2, PZ + 0.22, 'dim', gDims);
+
+dimLine(new THREE.Vector3(-PX, 0.02, PZ + 0.22), new THREE.Vector3(PX, 0.02, PZ + 0.22));
+addLabel('Largo 1,80 m', 0, 0.08, PZ + 0.28, 'dim', gDims);
+
+dimLine(new THREE.Vector3(PX + 0.22, 0.02, -PZ), new THREE.Vector3(PX + 0.22, 0.02, PZ));
+addLabel('Ancho 0,60 m', PX + 0.32, 0.08, 0, 'dim', gDims);
+
+dimLine(new THREE.Vector3(-PX - 0.08, 0.04, -PZ - 0.12), new THREE.Vector3(-PX - 0.08, 0.64, -PZ - 0.12));
+addLabel('Alto 0,60 m', -PX - 0.22, 0.34, -PZ - 0.12, 'dim', gDims);
+
+dimLine(new THREE.Vector3(-PLOT_L / 2, 0.04, -PLOT_W / 2 - 0.08), new THREE.Vector3(PLOT_L / 2, 0.04, -PLOT_W / 2 - 0.08));
+dimLine(new THREE.Vector3(-PLOT_L / 2 - 0.08, 0.04, -PLOT_W / 2), new THREE.Vector3(-PLOT_L / 2 - 0.08, 0.04, PLOT_W / 2));
+addLabel('Terreno 2 m × 0,80 m', 0, 0.10, -PLOT_W / 2 - 0.16, 'dim', gDims);
+
+const layerLabelText = [
+  'Ceniza',
+  'Residuos orgánicos (cáscaras de frutas, verduras y huevo)',
+  'Hojas picadas',
+  'Tierra',
+  'Tallos de plátano'
+];
+layerMeshes.forEach((L, i) => {
+  addLabel(layerLabelText[i], 0.72, L.y, 0.38, 'layer', gLayerLbls);
+});
+
+const outline = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(BOX_L, 0.02, BOX_W)),
+  M.outline
+);
+outline.position.y = 0.04;
+gMarks.add(outline);
+addLabel('1,80 m × 0,60 m', 0, 0.12, 0, 'dim', gMarks);
+
+const readySoil = mesh(new THREE.BoxGeometry(innerL, 0.08, innerW), M.soil, 0, y0 + 0.50, 0, gReady);
+readySoil.visible = true;
+const sprout = makePot();
+sprout.position.set(0.2, 0.52, 0);
+gReady.add(sprout);
+
+const STEPS = [
+  'Buscamos un lugar adecuado',
+  'Limpiamos y medimos el terreno (2 m × 0,80 m)',
+  'Definimos las medidas de la compostera (1,80 m × 0,60 m)',
+  'Reunimos las herramientas: martillo, sierra, barreta, palana y alicate',
+  'Recolectamos los materiales: postes de guayaquil, tablas, calamina, clavos y alambre quemado',
+  'Instalamos los postes y aseguramos la estructura principal',
+  'Armamos el cajón con las tablas, colocamos la calamina y hacemos orificios de ventilación',
+  'Colocamos una capa de ceniza en el fondo',
+  'Agregamos residuos orgánicos, hojas picadas, una capa de tierra y tallos de plátano',
+  'Dejamos reposar y removemos cada 3 días',
+  'Verificamos el compost y lo usamos como abono natural',
+  'Listo para el biohuerto en 30 a 45 días',
+  'Ayuda a las hortalizas porque tiene muchos nutrientes'
+];
+
+const state = {
+  roof: true, cut: false, dims: false, props: true, rotate: false, steps: false, step: 1
+};
+
+function setVis(obj, v) {
+  obj.visible = v;
+  obj.traverse((o) => {
+    o.visible = v;
+    if (o.element) o.element.style.display = v ? '' : 'none';
+  });
+}
+
+function applyView() {
+  const s = state.step;
+  const building = state.steps;
+  const showAll = !building;
+
+  setVis(gPlot, showAll || s >= 2);
+  setVis(gMarks, building && s === 3);
+  setVis(gTools, building && s === 4);
+  setVis(gMats, building && s === 5);
+  setVis(gPosts, showAll || s >= 6);
+  setVis(gRails, showAll || s >= 6);
+  const boardsOn = showAll || s >= 7;
+  setVis(gBoards, boardsOn);
+  setVis(gFront, boardsOn && !state.cut);
+  setVis(gRoof, boardsOn && state.roof && !state.cut);
+  setVis(gAsh, showAll || s >= 8);
+  setVis(gLayers, showAll || s >= 9);
+  setVis(gProps, state.props && (showAll || s >= 10) && !(building && s >= 11));
+  setVis(gReady, building && s >= 12);
+  setVis(gDims, state.dims && (!building || s >= 2));
+  setVis(gLayerLbls, state.cut && (showAll || s >= 9));
+
+  if (building && s === 11) {
+    gProps.visible = state.props;
+    gProps.traverse((o) => { o.visible = state.props; });
+    gProps.children.forEach((c, i) => { c.visible = state.props && i === 1; c.traverse((o) => { o.visible = c.visible; }); });
+  } else if (building && s >= 12) {
+    setVis(gProps, false);
+  }
+
+  if (state.cut) {
+    controls.target.set(0, 0.38, 0);
+  } else if (!building) {
+    controls.target.set(0, 0.85, 0);
+  }
+
+  document.getElementById('bRoof').classList.toggle('on', state.roof);
+  document.getElementById('bCut').classList.toggle('on', state.cut);
+  document.getElementById('bDim').classList.toggle('on', state.dims);
+  document.getElementById('bProps').classList.toggle('on', state.props);
+  document.getElementById('bRot').classList.toggle('on', state.rotate);
+  document.getElementById('bSteps').classList.toggle('on', state.steps);
+  document.getElementById('bRoof').setAttribute('aria-pressed', String(state.roof));
+  document.getElementById('bCut').setAttribute('aria-pressed', String(state.cut));
+  document.getElementById('bDim').setAttribute('aria-pressed', String(state.dims));
+  document.getElementById('bProps').setAttribute('aria-pressed', String(state.props));
+  document.getElementById('bRot').setAttribute('aria-pressed', String(state.rotate));
+  document.getElementById('bSteps').setAttribute('aria-pressed', String(state.steps));
+  controls.autoRotate = state.rotate;
+
+  document.getElementById('stepN').textContent = `Paso ${state.step} de 13`;
+  document.getElementById('stepT').textContent = STEPS[state.step - 1];
+  document.getElementById('prev').disabled = state.step <= 1;
+  document.getElementById('next').disabled = state.step >= 13;
+}
+
+function tweenCamera(pos, tgt) {
+  const fromP = camera.position.clone();
+  const fromT = controls.target.clone();
+  const t0 = performance.now();
+  function tick(now) {
+    const k = Math.min(1, (now - t0) / 550);
+    const e = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(fromP, pos, e);
+    controls.target.lerpVectors(fromT, tgt, e);
+    if (k < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+document.getElementById('go').onclick = () => document.getElementById('intro').classList.add('hidden');
+document.getElementById('bRot').onclick = () => { state.rotate = !state.rotate; applyView(); };
+document.getElementById('bRoof').onclick = () => { state.roof = !state.roof; applyView(); };
+document.getElementById('bCut').onclick = () => {
+  state.cut = !state.cut;
+  if (state.cut) { state.roof = false; tweenCamera(new THREE.Vector3(2.15, 1.05, 1.95), new THREE.Vector3(0, 0.35, 0)); }
+  else { state.roof = true; tweenCamera(new THREE.Vector3(2.7, 2.45, 2.9), new THREE.Vector3(0, 0.72, 0)); }
+  applyView();
+};
+document.getElementById('bDim').onclick = () => { state.dims = !state.dims; applyView(); };
+document.getElementById('bProps').onclick = () => { state.props = !state.props; applyView(); };
+document.getElementById('bSteps').onclick = () => {
+  state.steps = !state.steps;
+  document.body.classList.toggle('pasos', state.steps);
+  if (state.steps) {
+    state.step = 1; state.cut = false; state.roof = true; state.dims = false;
+    tweenCamera(new THREE.Vector3(2.6, 1.7, 2.8), new THREE.Vector3(0, 0.5, 0));
+  } else {
+    state.cut = false; state.roof = true;
+  }
+  applyView();
+};
+document.getElementById('prev').onclick = () => { if (state.step > 1) { state.step--; applyView(); } };
+document.getElementById('next').onclick = () => { if (state.step < 13) { state.step++; applyView(); } };
+
+applyView();
+
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', onResize);
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+});
+
+window.__compostOK = true;
+</script>
+</body>
+</html>
