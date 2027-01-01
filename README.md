@@ -69,6 +69,7 @@ Las rutas antiguas en la raíz (`casa.html`, `antojos.html`, …) y en `demo/` /
 | **Platanal Ingler** | Plano técnico CAD 2D / visor 3D | [Abrir](https://livebibleis-afk.github.io/PAGES/clientes/platanal-ingler/) |
 | **Corporación Cadenas** | Constructora e inmobiliaria | [Abrir](https://livebibleis-afk.github.io/PAGES/clientes/cadenas/) |
 | **Ingler Haro Barrios** | Consultoría legal (Consultor) | [Abrir](https://livebibleis-afk.github.io/PAGES/clientes/consultor/) |
+| **Dulce Manantial** | Landing de venta de agua 100% natural | [Abrir](https://livebibleis-afk.github.io/PAGES/clientes/dulce-manantial/) |
 
 ## 🛠 Stack
 

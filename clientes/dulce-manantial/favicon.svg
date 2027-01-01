@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Dulce Manantial">
+  <rect width="64" height="64" rx="14" fill="#0a4d8c"/>
+  <path d="M32 8c8 12 16 20 16 30a16 16 0 1 1-32 0C16 28 24 20 32 8z" fill="#1eb4e8"/>
+  <path d="M32 18c5 8 10 13 10 20a10 10 0 1 1-20 0c0-7 5-12 10-20z" fill="#e8f7fc"/>
+  <path d="M40 44c6-1 11-6 12-12-7 1-12 6-12 12z" fill="#3aaa35"/>
+</svg>
