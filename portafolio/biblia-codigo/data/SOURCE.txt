@@ -13,11 +13,17 @@ Fuente: BibleAquifer/ReinaValera1909, publicación v2026-09-18
    scripture_burrito.copyright: "The Reina Valera 1909 is in the Public Domain")
 
 Se compactó el JSON original (esquema Aquifer, un objeto por versículo
-con marcado HTML) a un archivo por libro, con solo el texto de cada
-versículo, para cargar cada libro bajo demanda. Se conservó la
-ortografía de 1909 (á, fué, crió, etc.). La tipografía en mayúsculas
-de la palabra inicial de algunos capítulos (EN, EMPERO, JEHOVÁ) se
-pasó a caja de oración (En, Empero, Jehová) para la práctica.
+con marcado HTML) a un archivo por capítulo, en data/c/<libro>/<n>.json,
+con solo el texto de cada versículo. La página pide un capítulo cuando
+hace falta; no descarga el libro entero. Se conservó la ortografía de
+1909 (á, fué, crió, etc.). La tipografía en mayúsculas de la palabra
+inicial de algunos capítulos (EN, EMPERO, JEHOVÁ) se pasó a caja de
+oración (En, Empero, Jehová) para la práctica.
+
+index.html incluye, en el bloque #biblia-boot, el mismo catálogo que
+data/manifest.json y el capítulo Juan 3, para que la primera pantalla
+(favorito Juan 3:16 y lectura por defecto) no espere otra descarga.
+Si se cambia el catálogo o Juan 3, hay que volver a copiar ese bloque.
 
 Estos archivos se incluyen junto a la página para uso local; no se
 consulta ninguna API externa al memorizar.
